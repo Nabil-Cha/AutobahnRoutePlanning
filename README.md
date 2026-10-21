@@ -2,7 +2,7 @@
 
 > Arbeitstitel, bitte anpassen (z. B. "FocusCam", "WorkSense" oder "ProductivityWatch").
 
-**Team:** Name 1, Name 2, Name 3
+**Team:** 
 **Lehrveranstaltung:** *(Name der Veranstaltung eintragen)*
 **Betreuer:in:** *(Name eintragen)*
 **Stand:** *(Datum eintragen)*
