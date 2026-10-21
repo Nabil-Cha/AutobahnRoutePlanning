@@ -1,4 +1,4 @@
-# Projekttitel: Webcam-basierte ProduktivitÃ¤tserkennung am Arbeitsplatz
+# Projekttitel: Webcam-basierte Produktivitätserkennung am Arbeitsplatz
 
 > Arbeitstitel, bitte anpassen (z. B. "FocusCam", "WorkSense" oder "ProductivityWatch").
 
@@ -9,34 +9,34 @@
 
 ---
 
-## 1. Zielsetzung, Projektidee und LÃ¶sungsansatz
+## 1. Zielsetzung, Projektidee und Lösungsansatz
 
 ### Projektidee
-WÃ¤hrend der Arbeit lÃ¤uft die Webcam des Mitarbeiters. Aus dem Videobild wird automatisch erkannt, ob die Person konzentriert arbeitet, abgelenkt ist oder nicht am Platz sitzt. Daraus wird in Echtzeit ein ProduktivitÃ¤tsstatus abgeleitet und visualisiert.
+Während der Arbeit läuft die Webcam des Mitarbeiters. Aus dem Videobild wird automatisch erkannt, ob die Person konzentriert arbeitet, abgelenkt ist oder nicht am Platz sitzt. Daraus wird in Echtzeit ein Produktivitätsstatus abgeleitet und visualisiert.
 
 ### Ziel
 - Ein Prototyp, der aus dem Webcam-Livebild den Arbeitszustand einer Person klassifiziert.
-- VerstÃ¤ndliche Darstellung des Status (Ampelsystem) und eine einfache Auswertung Ã¼ber die Zeit.
+- Verständliche Darstellung des Status (Ampelsystem) und eine einfache Auswertung über die Zeit.
 
-### LÃ¶sungsansatz
+### Lösungsansatz
 1. **Bildaufnahme:** Webcam-Stream mit OpenCV einlesen.
 2. **Erkennung:**
-   - Anwesenheit (Person am Platz oder nicht) Ã¼ber Gesichts-/KÃ¶rpererkennung
+   - Anwesenheit (Person am Platz oder nicht) über Gesichts-/Körpererkennung
    - Blickrichtung / Kopfhaltung (schaut die Person auf den Bildschirm?)
-   - Handy-Erkennung Ã¼ber ein Objekterkennungsmodell
+   - Handy-Erkennung über ein Objekterkennungsmodell
 3. **Bewertung:** Regelbasierte Logik, die aus den Erkennungen einen Status ableitet (siehe Tabelle).
-4. **Ausgabe:** Live-Anzeige mit Statusfarbe und Protokollierung der ZustÃ¤nde mit Zeitstempel.
+4. **Ausgabe:** Live-Anzeige mit Statusfarbe und Protokollierung der Zustände mit Zeitstempel.
 
 ### Statuslogik (Vorschlag, bitte anpassen)
 
 | Beobachtung | Status | Farbe |
 |---|---|---|
-| Person am Platz, Blick auf den Bildschirm | Produktiv | GrÃ¼n |
+| Person am Platz, Blick auf den Bildschirm | Produktiv | Grün |
 | Blick dauerhaft abgewandt, Kopf weggedreht | Abgelenkt | Gelb |
 | Handy in der Hand / vor dem Gesicht erkannt | Schlecht bewertet (Handynutzung) | Rot |
 | Person nicht im Bild / vom Stuhl aufgestanden | Inaktiv | Grau |
 
-> Offene Frage im Team: Soll "Inaktiv" gelb oder grau sein? Schwellwerte (z. B. "nach 10 Sekunden ohne Person = inaktiv") mÃ¼ssen noch festgelegt werden.
+> Offene Frage im Team: Soll "Inaktiv" gelb oder grau sein? Schwellwerte (z. B. "nach 10 Sekunden ohne Person = inaktiv") müssen noch festgelegt werden.
 
 ---
 
@@ -46,7 +46,7 @@ WÃ¤hrend der Arbeit lÃ¤uft die Webcam des Mitarbeiters. Aus dem Videobild wi
 - [ ] Webcam-Livebild einlesen und anzeigen
 - [ ] Anwesenheitserkennung (am Platz / nicht am Platz)
 - [ ] Handy-Erkennung
-- [ ] Ableitung des Status (grÃ¼n / gelb / rot / grau)
+- [ ] Ableitung des Status (grün / gelb / rot / grau)
 - [ ] Farbige Statusanzeige im Livebild
 
 ### Kann-Features
@@ -59,13 +59,13 @@ WÃ¤hrend der Arbeit lÃ¤uft die Webcam des Mitarbeiters. Aus dem Videobild wi
 ### Nicht Teil des Projekts
 - Dauerhafte Speicherung von Videobildern
 - Einsatz im echten Unternehmen / Personalbewertung
-- *(weitere Abgrenzungen ergÃ¤nzen)*
+- *(weitere Abgrenzungen ergänzen)*
 
 ---
 
 ## 3. Meilensteine (nach Funktionsbereichen)
 
-### Bereich A: Bildaufnahme und GrundgerÃ¼st
+### Bereich A: Bildaufnahme und Grundgerüst
 - [ ] **M1:** Projektstruktur, Git-Repository, Umgebung (`requirements.txt`) einrichten
 - [ ] **M2:** Webcam-Stream mit OpenCV anzeigen
 
@@ -76,7 +76,7 @@ WÃ¤hrend der Arbeit lÃ¤uft die Webcam des Mitarbeiters. Aus dem Videobild wi
 
 ### Bereich C: Bewertungslogik
 - [ ] **M6:** Statusregeln und Schwellwerte umsetzen
-- [ ] **M7:** GlÃ¤ttung gegen Fehlalarme (z. B. Status muss mehrere Sekunden stabil sein)
+- [ ] **M7:** Glättung gegen Fehlalarme (z. B. Status muss mehrere Sekunden stabil sein)
 
 ### Bereich D: Ausgabe und Auswertung
 - [ ] **M8:** Farbige Statusanzeige im Livebild
@@ -84,20 +84,20 @@ WÃ¤hrend der Arbeit lÃ¤uft die Webcam des Mitarbeiters. Aus dem Videobild wi
 - [ ] **M10:** Dashboard / Diagramme (optional)
 
 ### Bereich E: Test und Abschluss
-- [ ] **M11:** Tests mit verschiedenen Personen, LichtverhÃ¤ltnissen, KameraabstÃ¤nden
-- [ ] **M12:** Dokumentation, AbschlussprÃ¤sentation
+- [ ] **M11:** Tests mit verschiedenen Personen, Lichtverhältnissen, Kameraabständen
+- [ ] **M12:** Dokumentation, Abschlusspräsentation
 
 | Meilenstein | Zieltermin | Verantwortlich |
 |---|---|---|
-| M1 â€“ M2 | *TT.MM.JJJJ* | *Name* |
-| M3 â€“ M5 | *TT.MM.JJJJ* | *Name* |
-| M6 â€“ M7 | *TT.MM.JJJJ* | *Name* |
-| M8 â€“ M10 | *TT.MM.JJJJ* | *Name* |
-| M11 â€“ M12 | *TT.MM.JJJJ* | *Name* |
+| M1 – M2 | *TT.MM.JJJJ* | *Name* |
+| M3 – M5 | *TT.MM.JJJJ* | *Name* |
+| M6 – M7 | *TT.MM.JJJJ* | *Name* |
+| M8 – M10 | *TT.MM.JJJJ* | *Name* |
+| M11 – M12 | *TT.MM.JJJJ* | *Name* |
 
 ---
 
-## 4. BenÃ¶tigte Ressourcen
+## 4. Benötigte Ressourcen
 
 ### Python-Bibliotheken
 | Zweck | Bibliothek |
@@ -107,29 +107,29 @@ WÃ¤hrend der Arbeit lÃ¤uft die Webcam des Mitarbeiters. Aus dem Videobild wi
 | Objekterkennung (Handy) | `ultralytics` (YOLO) oder `torch` + `torchvision` |
 | Datenverarbeitung | `numpy`, `pandas` |
 | Diagramme / Dashboard | `matplotlib`, optional `streamlit` |
-| OberflÃ¤che (optional) | `tkinter` oder `streamlit` |
+| Oberfläche (optional) | `tkinter` oder `streamlit` |
 
 ### Hardware und Umgebung
-- Rechner mit Webcam (idealerweise mit GPU, sonst lÃ¤uft alles auf der CPU, dann langsamer)
+- Rechner mit Webcam (idealerweise mit GPU, sonst läuft alles auf der CPU, dann langsamer)
 - Python 3.10 oder neuer, virtuelle Umgebung (`venv`)
-- GitLab-Repository fÃ¼r Code, Issues und Dokumentation
+- GitLab-Repository für Code, Issues und Dokumentation
 
 ### Daten
-- Vortrainierte Modelle (z. B. YOLO mit COCO-Datensatz, der die Klasse "cell phone" enthÃ¤lt)
-- Eigene Testaufnahmen (mit EinverstÃ¤ndnis der Beteiligten) zur ÃœberprÃ¼fung
+- Vortrainierte Modelle (z. B. YOLO mit COCO-Datensatz, der die Klasse "cell phone" enthält)
+- Eigene Testaufnahmen (mit Einverständnis der Beteiligten) zur Überprüfung
 
 ---
 
-## 5. MÃ¶gliche Herausforderungen und Risiken
+## 5. Mögliche Herausforderungen und Risiken
 
-| Risiko | Auswirkung | GegenmaÃŸnahme |
+| Risiko | Auswirkung | Gegenmaßnahme |
 |---|---|---|
-| **Datenschutz (DSGVO):** Webcam-Ãœberwachung von BeschÃ¤ftigten ist rechtlich und ethisch heikel | Das Konzept wÃ¤re im echten Einsatz kaum zulÃ¤ssig | Nur Prototyp mit freiwilligen Testpersonen, schriftliches EinverstÃ¤ndnis, Verarbeitung nur lokal, keine Speicherung von Videobildern |
-| Fehlerkennungen bei Handy (z. B. Stift, Fernbedienung) | Falsche Bewertung | Schwellwerte, GlÃ¤ttung Ã¼ber mehrere Frames, Modell testen/ggf. nachtrainieren |
-| Schlechte LichtverhÃ¤ltnisse, Brille, Maske, unterschiedliche Kamerawinkel | Gesicht wird nicht erkannt | Tests unter verschiedenen Bedingungen, Hinweise zur Kameraposition |
-| Geringe Performance (Echtzeit) | Ruckeliges Bild | Kleinere Modelle, geringere AuflÃ¶sung, nur jedes n-te Bild analysieren |
+| **Datenschutz (DSGVO):** Webcam-Überwachung von Beschäftigten ist rechtlich und ethisch heikel | Das Konzept wäre im echten Einsatz kaum zulässig | Nur Prototyp mit freiwilligen Testpersonen, schriftliches Einverständnis, Verarbeitung nur lokal, keine Speicherung von Videobildern |
+| Fehlerkennungen bei Handy (z. B. Stift, Fernbedienung) | Falsche Bewertung | Schwellwerte, Glättung über mehrere Frames, Modell testen/ggf. nachtrainieren |
+| Schlechte Lichtverhältnisse, Brille, Maske, unterschiedliche Kamerawinkel | Gesicht wird nicht erkannt | Tests unter verschiedenen Bedingungen, Hinweise zur Kameraposition |
+| Geringe Performance (Echtzeit) | Ruckeliges Bild | Kleinere Modelle, geringere Auflösung, nur jedes n-te Bild analysieren |
 | "Abgelenkt" ist schwer eindeutig zu definieren (Notizen schreiben, nachdenken) | Unfaire Bewertung | Klare Regeln im Team festlegen, Grenzen der Methode in der Doku benennen |
-| Zeitplan / Teamarbeit | VerzÃ¶gerungen | Meilensteine als GitLab-Issues, regelmÃ¤ÃŸige Abstimmung |
+| Zeitplan / Teamarbeit | Verzögerungen | Meilensteine als GitLab-Issues, regelmäßige Abstimmung |
 
 ---
 
@@ -137,19 +137,19 @@ WÃ¤hrend der Arbeit lÃ¤uft die Webcam des Mitarbeiters. Aus dem Videobild wi
 
 ```
 projekt/
-â”œâ”€â”€ README.md
-â”œâ”€â”€ requirements.txt
-â”œâ”€â”€ src/
-â”‚   â”œâ”€â”€ main.py            # Einstiegspunkt
-â”‚   â”œâ”€â”€ camera.py          # Webcam-Zugriff
-â”‚   â”œâ”€â”€ detection.py       # Anwesenheit, Handy, Blickrichtung
-â”‚   â”œâ”€â”€ status.py          # Bewertungslogik
-â”‚   â””â”€â”€ logger.py          # Protokollierung
-â”œâ”€â”€ data/                  # Testdaten, Logs (nicht ins Repo, falls personenbezogen)
-â””â”€â”€ docs/                  # Dokumentation, Diagramme
+├── README.md
+├── requirements.txt
+├── src/
+│   ├── main.py            # Einstiegspunkt
+│   ├── camera.py          # Webcam-Zugriff
+│   ├── detection.py       # Anwesenheit, Handy, Blickrichtung
+│   ├── status.py          # Bewertungslogik
+│   └── logger.py          # Protokollierung
+├── data/                  # Testdaten, Logs (nicht ins Repo, falls personenbezogen)
+└── docs/                  # Dokumentation, Diagramme
 ```
 
-## 7. Installation und Start *(wird spÃ¤ter ergÃ¤nzt)*
+## 7. Installation und Start *(wird später ergänzt)*
 
 ```bash
 python -m venv venv
