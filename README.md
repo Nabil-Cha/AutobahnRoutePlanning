@@ -1,6 +1,5 @@
 # Projekttitel: Webcam-basierte Produktivitätserkennung am Arbeitsplatz
 
-> Arbeitstitel, bitte anpassen (z. B. "FocusCam", "WorkSense" oder "ProductivityWatch").
 
 **Team:** 
 **Lehrveranstaltung:** 
