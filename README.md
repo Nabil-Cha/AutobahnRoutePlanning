@@ -1,10 +1,7 @@
 # Projekttitel: Webcam-basierte Produktivitätserkennung am Arbeitsplatz
 
 
-**Team:** 
-**Lehrveranstaltung:** 
-**Betreuer:in:** 
-**Stand:**
+**Team:2** 
 
 ---
 
@@ -35,7 +32,6 @@ Während der Arbeit läuft die Webcam des Mitarbeiters. Aus dem Videobild wird a
 | Handy in der Hand / vor dem Gesicht erkannt | Schlecht bewertet (Handynutzung) | Rot |
 | Person nicht im Bild / vom Stuhl aufgestanden | Inaktiv | Grau |
 
-> Offene Frage im Team: Soll "Inaktiv" gelb oder grau sein? Schwellwerte (z. B. "nach 10 Sekunden ohne Person = inaktiv") müssen noch festgelegt werden.
 
 ---
 
