@@ -20,9 +20,9 @@ def create_map():
 
     for marker in markers:
         folium.Marker(
-            location=[marker["lat"], marker["lon"]],
-            popup=marker.get("popup", ""),
-            tooltip=marker.get("tooltip", ""),
+            location=[marker.get("lat", 51.7), marker.get("lon", 0)],
+            popup=marker.get("popup", "No popup text provided"),
+            tooltip=marker.get("tooltip", "No tooltip text provided"),
             icon=folium.Icon(color=marker.get("color", "red"))
         ).add_to(map)
 
@@ -37,6 +37,7 @@ def Autobahn():
         'style="width:100%;height:100vh;border=0"></iframe>',
         map_html=map_html
     )
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8080)
