@@ -1,0 +1,10 @@
+[
+    {
+        "name": "Frankfurt",
+        "lat": 50.1109,
+        "lon": 8.6821,
+        "popup": "Frankfurt am Main",
+        "tooltip": "Frankfurt",
+        "color": "red"
+    }
+]
