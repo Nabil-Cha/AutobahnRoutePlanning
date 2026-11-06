@@ -1,0 +1,25 @@
+[
+    {
+        "name": "Frankfurt",
+        "lat": 50.1109,
+        "lon": 8.6821,
+        "popup": "Frankfurt am Main",
+        "tooltip": "Frankfurt",
+        "color": "red"
+    },
+    {
+        "name": "Darmstadt",
+        "lat": 49.866282,
+        "lon": 8.641262,
+        "popup": "Darmstadt",
+        "tooltip": "Click for more info",
+        "color": "blue"
+    },
+    {
+        "lat": 52.112,
+        "lon": 9.679
+    },
+    {
+        "tooltip": "Click for more info"
+    }
+]
