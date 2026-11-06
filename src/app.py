@@ -5,7 +5,7 @@ from flask import Flask, render_template_string
 
 
 app = Flask(__name__)
-MARKERS_FILE = Path(__file__).with_name("markers.json")
+MARKERS_FILE = Path(__file__).resolve().parent.parent / "markers.json"
 
 
 def create_map():
