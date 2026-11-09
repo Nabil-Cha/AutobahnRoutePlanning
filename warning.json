@@ -1,0 +1,255 @@
+[
+  {
+    "external_id": "INRIX--vi-avl.2026-11-09_03-58-00-000_007.de0",
+    "road": "A1",
+    "category": "warning",
+    "title": "A1 | Krummhörens Kuhlen - Bremen-Hemelingen",
+    "subtitle": "Osnabrück -> Bremen",
+    "description": [
+      "Beginn: 09.11.26 um 04:58 Uhr",
+      "Angespannte Verkehrslage, seit 09.11.2026, 03:58",
+      "A1: Osnabrück -> Bremen, zwischen Krummhörens Kuhlen und 1.6 km vor AS Bremen-Hemelingen",
+      "Ereignismeldung:",
+      "- Im Stillstand",
+      "- Reisezeitverlust: 17 Minuten (zunehmend)"
+    ],
+    "lat": 53.02368066266646,
+    "lon": 8.824769969045523,
+    "start_timestamp": "2026-11-09T03:58:00Z"
+  },
+  {
+    "external_id": "INRIX--vi-avl.2026-11-09_02-38-00-000_006.de0",
+    "road": "A2",
+    "category": "warning",
+    "title": "A2 | Niedergassel - Heideplatz",
+    "subtitle": "Hannover -> Dortmund",
+    "description": [
+      "Beginn: 09.11.26 um 03:38 Uhr",
+      "Angespannte Verkehrslage, seit 09.11.2026, 02:38",
+      "A2: Hannover -> Dortmund, zwischen 2.1 km hinter Niedergassel und 1.2 km vor Heideplatz",
+      "Ereignismeldung:",
+      "- Im Stillstand",
+      "- Reisezeitverlust: 20 Minuten (abnehmend)"
+    ],
+    "lat": 51.91263567026157,
+    "lon": 8.513838134689502,
+    "start_timestamp": "2026-11-09T02:38:00Z"
+  },
+  {
+    "external_id": "INRIX--vi-avl.2026-11-09_04-16-00-000_002.de0",
+    "road": "A2",
+    "category": "warning",
+    "title": "A2 | Braunschweig-Hafen - Zweidorfer Holz Nord",
+    "subtitle": "Braunschweig -> Hannover",
+    "description": [
+      "Beginn: 09.11.26 um 05:16 Uhr",
+      "Angespannte Verkehrslage, seit 09.11.2026, 04:16",
+      "A2: Braunschweig -> Hannover, zwischen 1.5 km hinter AS Braunschweig-Hafen und 0.3 km vor Zweidorfer Holz Nord",
+      "Ereignismeldung:",
+      "- Stockender Verkehr",
+      "- Durchschnittsgeschwindigkeit: 50 km/h",
+      "- Reisezeitverlust: 3 Minuten"
+    ],
+    "lat": 52.33024336397674,
+    "lon": 10.450303184984653,
+    "start_timestamp": "2026-11-09T04:16:00Z"
+  },
+  {
+    "external_id": "NLW_2026_002954--vi-hind.2026-11-09_04-04-00-760.de0",
+    "road": "A3",
+    "category": "warning",
+    "title": "A3 | Limburg-Süd - Idstein",
+    "subtitle": "Köln -> Frankfurt",
+    "description": [
+      "Beginn: 09.09.26 um 14:43 Uhr",
+      "Ereignismeldung:",
+      "- Fahrbahnschäden",
+      "A3: Köln -> Frankfurt, zwischen 1.0 km hinter AS Limburg-Süd und 9.6 km vor AS Idstein",
+      "Ereignisnummer: NLW_2026_002954"
+    ],
+    "lat": 50.37631344592909,
+    "lon": 8.095970966993105,
+    "start_timestamp": "2026-09-09T14:43:00+02:00"
+  },
+  {
+    "external_id": "NLNW_2026_002263--vi-hind.2026-11-09_04-05-00-804.de0",
+    "road": "A4",
+    "category": "warning",
+    "title": "A4 | Kirchheimer Dreieck - Bad Hersfeld",
+    "subtitle": "Kirchheimer Dreieck -> Erfurt",
+    "description": [
+      "Beginn: 10.07.26 um 13:36 Uhr",
+      "Ereignismeldung:",
+      "- Brückenschäden",
+      "1 Fahrstreifen gesperrt",
+      "A4: Kirchheimer Dreieck -> Erfurt, zwischen 0.7 km hinter AD Kirchheimer Dreieck und 4.6 km vor AS Bad Hersfeld",
+      "Ereignisnummer: NLNW_2026_002263"
+    ],
+    "lat": 50.84089863368359,
+    "lon": 9.59382582208993,
+    "start_timestamp": "2026-07-10T13:36:00+02:00"
+  },
+  {
+    "external_id": "INRIX--vi-zus.2026-11-09_03-26-11-000.de0",
+    "road": "A5",
+    "category": "warning",
+    "title": "A5 | Renchtal - Oberfeld",
+    "subtitle": "Basel -> Karlsruhe",
+    "description": [
+      "Beginn: 09.11.26 um 04:26 Uhr",
+      "Fahrbahnmanagement, seit 09.11.2026, 03:26",
+      "A5: Basel -> Karlsruhe, zwischen 10.4 km hinter Renchtal und 1.8 km vor Oberfeld",
+      "Ereignismeldung:",
+      "- Vollsperrung",
+      "- Unfallaufnahme"
+    ],
+    "lat": 48.642923702597805,
+    "lon": 8.028678719143912,
+    "start_timestamp": "2026-11-09T03:26:11Z"
+  },
+  {
+    "external_id": "INRIX--vi-avl.2026-11-09_03-41-00-000_006.de0",
+    "road": "A5",
+    "category": "warning",
+    "title": "A5 | Brachfeld - Bühl",
+    "subtitle": "Basel -> Karlsruhe",
+    "description": [
+      "Beginn: 09.11.26 um 04:41 Uhr",
+      "Angespannte Verkehrslage, seit 09.11.2026, 03:41",
+      "A5: Basel -> Karlsruhe, zwischen 4.1 km hinter Brachfeld und 0.1 km vor AS Bühl",
+      "Ereignismeldung:",
+      "- Im Stillstand",
+      "- Reisezeitverlust: 23 Minuten (zunehmend)"
+    ],
+    "lat": 48.70836217356798,
+    "lon": 8.080676633537017,
+    "start_timestamp": "2026-11-09T03:41:00Z"
+  },
+  {
+    "external_id": "NLW_2026_002476--vi-hind.2026-11-09_04-04-00-871.de0",
+    "road": "A5",
+    "category": "warning",
+    "title": "A5 | Reiskirchen - Reinhardshain",
+    "subtitle": "Frankfurt -> Kassel",
+    "description": [
+      "Beginn: 29.07.26 um 12:18 Uhr",
+      "Ereignismeldung:",
+      "- Fahrbahnschäden",
+      "A5: Frankfurt -> Kassel, zwischen 1.7 km hinter AS Reiskirchen und 1.2 km vor Reinhardshain",
+      "Ereignisnummer: NLW_2026_002476"
+    ],
+    "lat": 50.60863551516282,
+    "lon": 8.824087312243885,
+    "start_timestamp": "2026-07-29T12:18:00+02:00"
+  },
+  {
+    "external_id": "INRIX--vi-avl.2026-11-09_02-15-00-000_005.de0",
+    "road": "A6",
+    "category": "warning",
+    "title": "A6 | Waidhaus-Autobahn - Ulrichsberg",
+    "subtitle": "Pilsen -> Nürnberg",
+    "description": [
+      "Beginn: 09.11.26 um 03:15 Uhr",
+      "Angespannte Verkehrslage, seit 09.11.2026, 02:15",
+      "A6: Pilsen -> Nürnberg, zwischen 1.2 km hinter Waidhaus-Autobahn und Ulrichsberg",
+      "Ereignismeldung:",
+      "- Im Stillstand",
+      "- Reisezeitverlust: 20 Minuten"
+    ],
+    "lat": 49.63414321171303,
+    "lon": 12.511557328001084,
+    "start_timestamp": "2026-11-09T02:15:00Z"
+  },
+  {
+    "external_id": "NLW_2026_003568--vi-zus.2026-11-09_04-20-00-837.de0",
+    "road": "A8",
+    "category": "warning",
+    "title": "A8 | Saarbrücken - Elversberg",
+    "subtitle": "Saarlouis -> Neunkirchen",
+    "description": [
+      "Beginn: 08.11.26 um 12:32 Uhr",
+      "Ereignismeldung:",
+      "- Unfall",
+      "Vollsperrung",
+      "A8: Saarlouis -> Neunkirchen, zwischen 2.8 km hinter AK Saarbrücken und 3.0 km vor AS Elversberg",
+      "Ereignisnummer: NLW_2026_003568"
+    ],
+    "lat": 49.3413569350001,
+    "lon": 7.051184066564773,
+    "start_timestamp": "2026-11-08T12:32:00+01:00"
+  },
+  {
+    "external_id": "INRIX--vi-fbm.2026-11-08_23-16-13-000.de0",
+    "road": "A17",
+    "category": "warning",
+    "title": "A17 | Breitenau-Schönwald - Am Heidenholz",
+    "subtitle": "Prag -> Dresden",
+    "description": [
+      "Beginn: 09.11.26 um 00:16 Uhr",
+      "Zusammengesetzte Verkehrsinformation, seit 08.11.2026, 23:16",
+      "A17: Prag -> Dresden, zwischen 0.7 km hinter Breitenau-Schönwald und 0.2 km vor Am Heidenholz",
+      "Ereignismeldung:",
+      "- Unfall",
+      "- Fahrstreifen gesperrt",
+      "- Lkw beteiligt",
+      "- Reisezeitverlust: 24 Minuten"
+    ],
+    "lat": 50.78779466501641,
+    "lon": 13.892606651811757,
+    "start_timestamp": "2026-11-08T23:16:13Z"
+  },
+  {
+    "external_id": "INRIX--vi-avl.2026-11-08_22-34-00-000_010.de0",
+    "road": "A17",
+    "category": "warning",
+    "title": "A17 | Breitenau-Schönwald - Am Heidenholz",
+    "subtitle": "Prag -> Dresden",
+    "description": [
+      "Beginn: 08.11.26 um 23:34 Uhr",
+      "Angespannte Verkehrslage, seit 08.11.2026, 22:34",
+      "A17: Prag -> Dresden, zwischen 0.4 km hinter Breitenau-Schönwald und 1.0 km vor Am Heidenholz",
+      "Ereignismeldung:",
+      "- Im Stillstand",
+      "- Reisezeitverlust: 15 Minuten (abnehmend)"
+    ],
+    "lat": 50.78551717839773,
+    "lon": 13.894923986694597,
+    "start_timestamp": "2026-11-08T22:34:00Z"
+  },
+  {
+    "external_id": "INRIX--vi-avl.2026-11-09_04-01-00-000_002.de0",
+    "road": "A38",
+    "category": "warning",
+    "title": "A38 | Großwechsungen - Kesselberg",
+    "subtitle": "Göttingen -> Halle",
+    "description": [
+      "Beginn: 09.11.26 um 05:01 Uhr",
+      "Angespannte Verkehrslage, seit 09.11.2026, 04:01",
+      "A38: Göttingen -> Halle, zwischen 1.9 km hinter AS Großwechsungen und 0.6 km vor Kesselberg",
+      "Ereignismeldung:",
+      "- Im Stillstand",
+      "- Reisezeitverlust: 19 Minuten (zunehmend)"
+    ],
+    "lat": 51.48817180513984,
+    "lon": 10.746575637814072,
+    "start_timestamp": "2026-11-09T04:01:00Z"
+  },
+  {
+    "external_id": "INRIX--vi-avl.2026-11-08_10-25-00-000_025.de0",
+    "road": "A59",
+    "category": "warning",
+    "title": "A59 | Wolfhagen - Düsseldorf-Garath",
+    "subtitle": "Köln -> Düsseldorf",
+    "description": [
+      "Beginn: 08.11.26 um 11:25 Uhr",
+      "Angespannte Verkehrslage, seit 08.11.2026, 10:25",
+      "A59: Köln -> Düsseldorf, zwischen 1.5 km hinter Wolfhagen und 0.6 km vor AS Düsseldorf-Garath",
+      "Ereignismeldung:",
+      "- Im Stillstand",
+      "- Reisezeitverlust: 13 Minuten"
+    ],
+    "lat": 51.13759957809333,
+    "lon": 6.904718216981734,
+    "start_timestamp": "2026-11-08T10:25:00Z"
+  }
+]
