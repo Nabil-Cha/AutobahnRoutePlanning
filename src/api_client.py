@@ -62,7 +62,7 @@ def get_warnings():
         print(f"Lade Warnmeldungen für {road} ...")
 
         response = requests.get(
-            f"{BASE_URL}/{road}/services/warning",
+            f"{BASE_URL}/{road}/services/warnings",
             timeout=TIMEOUT_SECONDS,
         )
 
