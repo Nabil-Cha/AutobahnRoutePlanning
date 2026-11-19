@@ -1,24 +1,27 @@
+"""SQLite persistence layer for map markers and Autobahn events."""
+
 import json
 import math
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "data" / "autobahn.db"
+from src.config import DB_PATH, MARKERS_SEED_PATH
 
 
-def connect():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+def connect(db_path: Path | None = None) -> sqlite3.Connection:
+    """Open a SQLite connection, ensuring the parent directory exists."""
+    target_path = Path(db_path) if db_path is not None else DB_PATH
+    target_path.parent.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(DB_PATH, timeout=10)
+    connection = sqlite3.connect(target_path, timeout=10)
     connection.row_factory = sqlite3.Row
     return connection
 
 
-def init_db():
-    with closing(connect()) as connection, connection:
+def init_db(db_path: Path | None = None) -> None:
+    """Create the markers table if needed and apply lightweight migrations."""
+    with closing(connect(db_path)) as connection, connection:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS markers (
                 id INTEGER PRIMARY KEY,
@@ -37,12 +40,11 @@ def init_db():
         }
 
         if "name" not in columns:
-            connection.execute(
-                "ALTER TABLE markers ADD COLUMN name TEXT"
-            )
+            connection.execute("ALTER TABLE markers ADD COLUMN name TEXT")
 
 
-def replace_markers(markers):
+def replace_markers(markers: list[dict], db_path: Path | None = None) -> int:
+    """Validate and replace all stored markers in a single transaction."""
     if not isinstance(markers, list):
         raise ValueError("Erwartet wird eine Liste von Markern.")
 
@@ -61,8 +63,10 @@ def replace_markers(markers):
             continue
 
         if not (
-            math.isfinite(lat) and -90 <= lat <= 90
-            and math.isfinite(lon) and -180 <= lon <= 180
+            math.isfinite(lat)
+            and -90 <= lat <= 90
+            and math.isfinite(lon)
+            and -180 <= lon <= 180
         ):
             print(f"Marker {position}: Koordinaten außerhalb des gültigen Bereichs.")
             continue
@@ -83,7 +87,7 @@ def replace_markers(markers):
             "Keine gültigen Marker. Bestehende Daten bleiben erhalten."
         )
 
-    with closing(connect()) as connection, connection:
+    with closing(connect(db_path)) as connection, connection:
         connection.execute("DELETE FROM markers")
 
         connection.executemany(
@@ -97,8 +101,9 @@ def replace_markers(markers):
     return len(rows)
 
 
-def get_markers():
-    with closing(connect()) as connection:
+def get_markers(db_path: Path | None = None) -> list[dict]:
+    """Return all stored markers ordered by insertion id."""
+    with closing(connect(db_path)) as connection:
         rows = connection.execute(
             """
             SELECT name, lat, lon, popup, tooltip, color
@@ -111,9 +116,7 @@ def get_markers():
 
 
 if __name__ == "__main__":
-    markers_file = PROJECT_ROOT / "markers.json"
-
-    with markers_file.open("r", encoding="utf-8") as file:
+    with MARKERS_SEED_PATH.open("r", encoding="utf-8") as file:
         markers = json.load(file)
 
     init_db()
