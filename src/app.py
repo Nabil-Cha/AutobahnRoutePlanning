@@ -1,109 +1,77 @@
-import json
 from html import escape
-from pathlib import Path
 
 import folium
-from flask import Flask, render_template_string
-from storage import init_db, get_markers, get_warnings
+from flask import Flask, render_template_string, request
+
+from storage import get_events, get_markers
 
 app = Flask(__name__)
-init_db()
 
-WARNING_FILE = Path(__file__).resolve().parent.parent / "warning.json"
-
-
-def load_warnings():
-    with WARNING_FILE.open("r", encoding="utf-8") as file:
-        warnings = json.load(file)
-
-    if not isinstance(warnings, list):
-        raise ValueError("warning.json muss eine Liste enthalten.")
-
-    return warnings
+COLORS = {"warning": "orange", "closure": "red", "roadwork": "blue"}
+LABELS = {"warning": "Warnungen", "closure": "Sperrungen", "roadwork": "Baustellen"}
 
 
-def create_map():
-    markers = get_markers()
-    warnings = load_warnings()
-
-    motorway_map = folium.Map(
-        location=[51.0, 10.0],
-        tiles="OpenStreetMap",
-        zoom_start=6,
-    )
-
-    marker_layer = folium.FeatureGroup(name="Datenbank-Marker")
-    warning_layer = folium.FeatureGroup(name="Verkehrswarnungen")
+def create_map(road=None):
+    motorway_map = folium.Map(location=[51.0, 10.0], zoom_start=6, tiles="OpenStreetMap")
     locations = []
 
-    for marker in markers:
-        location = [marker["lat"], marker["lon"]]
-        locations.append(location)
+    # Manuelle Marker nur in der Gesamtansicht anzeigen.
+    if not road:
+        markers = folium.FeatureGroup(name="Datenbank-Marker")
+        for marker in get_markers():
+            point = [marker["lat"], marker["lon"]]
+            locations.append(point)
+            folium.Marker(
+                location=point,
+                tooltip=escape(marker["tooltip"]),
+                popup=folium.Popup(escape(marker["popup"]), max_width=350),
+                icon=folium.Icon(color=marker["color"]),
+            ).add_to(markers)
+        markers.add_to(motorway_map)
 
-        folium.Marker(
-            location=location,
-            popup=folium.Popup(
-                escape(marker["popup"]),
-                max_width=350,
-            ),
-            tooltip=escape(marker["tooltip"]),
-            icon=folium.Icon(color=marker["color"]),
-        ).add_to(marker_layer)
+    for category, color in COLORS.items():
+        layer = folium.FeatureGroup(name=LABELS[category])
+        for event in get_events(category=category, road=road):
+            point = [event["lat"], event["lon"]]
+            locations.append(point)
+            title = escape(event["title"] or LABELS[category])
+            subtitle = escape(event["subtitle"] or "")
+            description = "<br>".join(escape(str(line)) for line in event["description"])
+            popup = f"<b>{title}</b><br>{subtitle}<hr>{description}"
+            folium.Marker(
+                location=point,
+                popup=folium.Popup(popup, max_width=450),
+                tooltip=title,
+                icon=folium.Icon(color=color, icon="info-sign"),
+            ).add_to(layer)
+        layer.add_to(motorway_map)
 
-    for warning in warnings:
-        location = [warning["lat"], warning["lon"]]
-        locations.append(location)
-
-        title = escape(warning.get("title") or "Verkehrswarnung")
-        subtitle = escape(warning.get("subtitle") or "")
-
-        description = "<br>".join(
-            escape(line)
-            for line in warning.get("description", [])
-        )
-
-        popup = (
-            f"<b>{title}</b><br>"
-            f"{subtitle}<hr>"
-            f"{description}"
-        )
-
-        folium.Marker(
-            location=location,
-            popup=folium.Popup(popup, max_width=450),
-            tooltip=title,
-            icon=folium.Icon(
-                color="orange",
-                icon="exclamation-sign",
-                prefix="glyphicon",
-            ),
-        ).add_to(warning_layer)
-
-    marker_layer.add_to(motorway_map)
-    warning_layer.add_to(motorway_map)
     folium.LayerControl(collapsed=False).add_to(motorway_map)
-
     if locations:
         motorway_map.fit_bounds(locations, max_zoom=12)
-
     return motorway_map.get_root().render()
 
 
 @app.route("/")
-def autobahn():
-    try:
-        map_html = create_map()
-    except FileNotFoundError:
-        return "warning.json fehlt. Bitte zuerst den Collector ausführen.", 503
-    except (ValueError, KeyError, TypeError):
-        app.logger.exception("Kartendaten konnten nicht verarbeitet werden.")
-        return "Die Kartendaten haben ein ungültiges Format.", 500
+def index():
+    road = request.args.get("road", "").strip().upper()
+    if road and (not road.startswith("A") or not road[1:].isdigit() or len(road) > 4):
+        return "Bitte eine gültige Autobahn eingeben, z. B. A3.", 400
 
-    return render_template_string(
-        '<iframe srcdoc="{{ map_html|escape }}" '
-        'style="width:100%;height:100vh;border:0"></iframe>',
-        map_html=map_html,
-    )
+    map_html = create_map(road=road or None)
+    return render_template_string("""
+        <!doctype html><html lang="de"><head><meta charset="utf-8">
+        <title>Autobahn-Verkehrslage</title></head>
+        <body style="margin:0;font-family:Arial,sans-serif;">
+        <form method="get" style="padding:12px;background:#f4f6f9;">
+            <label for="road">Autobahn filtern:</label>
+            <input id="road" name="road" value="{{ road }}" placeholder="z. B. A3">
+            <button type="submit">Anzeigen</button>
+            <a href="/" style="margin-left:12px;">Alle anzeigen</a>
+        </form>
+        <iframe srcdoc="{{ map_html|escape }}" style="width:100%;height:calc(100vh - 60px);border:0;"></iframe>
+        </body></html>
+    """, road=road, map_html=map_html)
 
 
 if __name__ == "__main__":

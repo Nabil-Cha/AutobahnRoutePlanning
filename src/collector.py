@@ -1,128 +1,47 @@
-
 import requests
 
-from api_client import get_roads
-from config import BASE_URL, TIMEOUT_SECONDS
-from models import clean_warnings
-from storage import replace_warnings
+from api_client import get_roads, get_warnings, get_closures, get_roadworks
+from models import clean_warnings, clean_closures, clean_roadworks
+from storage import replace_all_events
 
 
-def collect_warnings():
-    roads = list(dict.fromkeys(get_roads()))
-
-    if not roads:
-        raise ValueError("Die API hat keine Autobahnen geliefert.")
-
-    all_warnings = []
-    failed_roads = []
-    roads_with_warnings = 0
-
-    print(f"{len(roads)} Autobahnen werden abgefragt.\n")
-
+def collect_all():
+    """Alle Autobahnen einmal laden und alle drei Ereignisarten abfragen."""
     with requests.Session() as session:
-        for position, road in enumerate(roads, start=1):
-            try:
-                response = session.get(
-                    f"{BASE_URL}/{road}/services/warning",
-                    timeout=TIMEOUT_SECONDS,
-                )
+        roads = get_roads(session=session)
+        print(f"{len(roads)} Autobahnen gefunden.")
+        raw_warnings = get_warnings(roads=roads, session=session)
+        raw_closures = get_closures(roads=roads, session=session)
+        raw_roadworks = get_roadworks(roads=roads, session=session)
 
-                response.raise_for_status()
+    warnings = clean_warnings(raw_warnings)
+    closures = clean_closures(raw_closures)
+    roadworks = clean_roadworks(raw_roadworks)
 
-                if response.status_code == 204:
-                    warnings = []
-                else:
-                    data = response.json()
+    # Wenn die API Einträge liefert, aber keiner verwertbar ist,
+    # behalten wir vorsichtshalber die bisherigen Daten.
+    for name, raw, cleaned in (
+        ("warning", raw_warnings, warnings),
+        ("closure", raw_closures, closures),
+        ("roadwork", raw_roadworks, roadworks),
+    ):
+        if raw and not cleaned:
+            raise ValueError(f"{name}: alle gelieferten Einträge waren ungültig.")
 
-                    warnings = (
-                        data.get("warning")
-                        if isinstance(data, dict)
-                        else None
-                    )
-
-                if not isinstance(warnings, list):
-                    raise ValueError(
-                        "Keine gültige Warnmeldungsliste."
-                    )
-
-                if not all(
-                    isinstance(item, dict)
-                    for item in warnings
-                ):
-                    raise ValueError(
-                        "Ungültiger Eintrag in der Antwort."
-                    )
-
-                all_warnings.extend(
-                    {**warning, "road": road}
-                    for warning in warnings
-                )
-
-                if warnings:
-                    roads_with_warnings += 1
-
-                print(
-                    f"[{position}/{len(roads)}] "
-                    f"{road}: {len(warnings)} Warnmeldungen"
-                )
-
-            except (requests.RequestException, ValueError) as error:
-                failed_roads.append(road)
-
-                print(
-                    f"[{position}/{len(roads)}] "
-                    f"{road}: FEHLER - {error}"
-                )
-
-    print(
-        f"\nAutobahnen mit Warnmeldungen: "
-        f"{roads_with_warnings}"
-    )
-    print(
-        f"Empfangene Warnmeldungen: {len(all_warnings)}"
-    )
-    print(f"Fehlgeschlagene Abrufe: {len(failed_roads)}")
-
-    if failed_roads:
-        raise ValueError(
-            "Abruf unvollständig. Betroffene Autobahnen: "
-            + ", ".join(failed_roads)
-        )
-
-    return all_warnings
+    return {"warning": warnings, "closure": closures, "roadwork": roadworks}
 
 
 def main():
     try:
-        raw_warnings = collect_warnings()
-
-        warnings = clean_warnings(raw_warnings)
-
-        if raw_warnings and not warnings:
-            raise ValueError(
-                "Alle empfangenen Warnmeldungen "
-                "wurden aussortiert."
-            )
-
-        saved = replace_warnings(warnings)
-
-    except (
-        requests.RequestException,
-        ValueError,
-        OSError
-    ) as error:
-
-        print(f"\nSammlung fehlgeschlagen: {error}")
-        print(
-            "Vorhandene Datenbank-Warnungen bleiben erhalten."
-        )
-
+        data = collect_all()
+        counts = replace_all_events(data)
+    except (requests.RequestException, ValueError, OSError) as error:
+        print(f"Sammlung fehlgeschlagen: {error}")
+        print("Bisherige Verkehrsmeldungen bleiben erhalten.")
         raise SystemExit(1)
 
-    print(
-        f"\n{saved} Warnmeldungen "
-        "in SQLite gespeichert."
-    )
+    for category, count in counts.items():
+        print(f"{category}: {count} Einträge in SQLite gespeichert.")
 
 
 if __name__ == "__main__":

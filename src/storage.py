@@ -1,41 +1,30 @@
-
 import json
 import math
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing
 from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = PROJECT_ROOT / "data" / "autobahn.db"
+CATEGORIES = ("warning", "closure", "roadwork")
 
 
 class SQLiteStorage:
-    """Verwaltet Marker und Verkehrsmeldungen in SQLite."""
+    """Eine Datenbank für Marker, Warnungen, Sperrungen und Baustellen."""
 
     def __init__(self, db_path=DB_PATH):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.init_db()
 
-    @contextmanager
     def connect(self):
-        """Öffnet eine Datenbankverbindung und schließt sie wieder."""
         connection = sqlite3.connect(self.db_path, timeout=10)
         connection.row_factory = sqlite3.Row
-
-        try:
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+        return connection
 
     def init_db(self):
-        """Erstellt die benötigten Tabellen, falls sie fehlen."""
-        with self.connect() as db:
+        with closing(self.connect()) as db, db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS markers (
                     id INTEGER PRIMARY KEY,
@@ -47,17 +36,9 @@ class SQLiteStorage:
                     color TEXT NOT NULL
                 )
             """)
-
-            # Unterstützt auch ältere Marker-Tabellen.
-            columns = {
-                row["name"]
-                for row in db.execute("PRAGMA table_info(markers)")
-            }
-
-            if "name" not in columns:
-                db.execute(
-                    "ALTER TABLE markers ADD COLUMN name TEXT"
-                )
+            existing = {row["name"] for row in db.execute("PRAGMA table_info(markers)")}
+            if "name" not in existing:
+                db.execute("ALTER TABLE markers ADD COLUMN name TEXT")
 
             db.execute("""
                 CREATE TABLE IF NOT EXISTS traffic_events (
@@ -76,177 +57,126 @@ class SQLiteStorage:
             """)
 
     @staticmethod
-    def valid_coordinates(lat, lon):
-        """Prüft, ob Koordinaten gültig sind."""
-        try:
-            lat = float(lat)
-            lon = float(lon)
-        except (TypeError, ValueError):
-            return False
-
+    def _event_row(category, event):
+        if not isinstance(event, dict):
+            raise ValueError("Ereignis muss ein Dictionary sein.")
+        lat, lon = float(event["lat"]), float(event["lon"])
+        if not (math.isfinite(lat) and -90 <= lat <= 90 and
+                math.isfinite(lon) and -180 <= lon <= 180):
+            raise ValueError("Ungültige Koordinaten.")
+        external_id = str(event.get("external_id") or "").strip()
+        road = str(event.get("road") or "").strip()
+        if not external_id or not road:
+            raise ValueError("Ereignis ohne ID oder Autobahn.")
+        description = event.get("description") or []
+        if isinstance(description, str):
+            description = [description]
         return (
-            math.isfinite(lat)
-            and math.isfinite(lon)
-            and -90 <= lat <= 90
-            and -180 <= lon <= 180
+            external_id, road, category,
+            str(event.get("title") or ""), str(event.get("subtitle") or ""),
+            json.dumps(description, ensure_ascii=False, allow_nan=False),
+            lat, lon, str(event.get("start_timestamp") or ""),
         )
 
-    def replace_markers(self, markers):
-        """Ersetzt die gespeicherten Marker."""
-        if not isinstance(markers, list):
-            raise ValueError("Marker müssen eine Liste sein.")
+    def replace_all_events(self, events_by_category):
+        """Speichert alle Kategorien in einer einzigen SQLite-Transaktion."""
+        if not isinstance(events_by_category, dict) or set(events_by_category) != set(CATEGORIES):
+            raise ValueError("Es müssen warning, closure und roadwork übergeben werden.")
 
-        rows = []
+        prepared = {}
+        for category in CATEGORIES:
+            events = events_by_category[category]
+            if not isinstance(events, list):
+                raise ValueError(f"{category}: Es wird eine Liste erwartet.")
+            # Doppelte API-Einträge für dieselbe Autobahn nur einmal speichern.
+            rows = [self._event_row(category, event) for event in events]
+            prepared[category] = list({(row[0], row[1]): row for row in rows}.values())
 
-        for marker in markers:
-            if not isinstance(marker, dict):
-                continue
+        with closing(self.connect()) as db, db:
+            for category in CATEGORIES:
+                db.execute("DELETE FROM traffic_events WHERE category = ?", (category,))
+                db.executemany("""
+                    INSERT INTO traffic_events
+                    (external_id, road, category, title, subtitle, description,
+                     lat, lon, start_timestamp)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, prepared[category])
 
-            lat = marker.get("lat")
-            lon = marker.get("lon")
-
-            if not self.valid_coordinates(lat, lon):
-                continue
-
-            rows.append((
-                marker.get("name"),
-                float(lat),
-                float(lon),
-                str(marker.get("popup", "")),
-                str(marker.get("tooltip", "")),
-                str(marker.get("color", "red")),
-            ))
-
-        if markers and not rows:
-            raise ValueError("Keine gültigen Marker vorhanden.")
-
-        with self.connect() as db:
-            db.execute("DELETE FROM markers")
-
-            db.executemany("""
-                INSERT INTO markers
-                (name, lat, lon, popup, tooltip, color)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, rows)
-
-        return len(rows)
-
-    def get_markers(self):
-        """Liest alle Marker aus der Datenbank."""
-        with self.connect() as db:
-            rows = db.execute("""
-                SELECT name, lat, lon, popup, tooltip, color
-                FROM markers
-                ORDER BY id
-            """).fetchall()
-
-        return [dict(row) for row in rows]
+        return {category: len(prepared[category]) for category in CATEGORIES}
 
     def replace_events(self, category, events):
-        """Ersetzt Verkehrsmeldungen einer bestimmten Kategorie."""
-        allowed_categories = {"warning", "closure", "roadwork"}
-
-        if category not in allowed_categories:
-            raise ValueError("Unbekannte Verkehrskategorie.")
-
+        """Optional: einzelne Kategorie aktualisieren."""
+        if category not in CATEGORIES:
+            raise ValueError(f"Unbekannte Kategorie: {category}")
         if not isinstance(events, list):
-            raise ValueError("Verkehrsmeldungen müssen eine Liste sein.")
-
-        rows_by_id = {}
-
-        for event in events:
-            if not isinstance(event, dict):
-                raise ValueError("Ungültiges Meldungsformat.")
-
-            lat = event.get("lat")
-            lon = event.get("lon")
-
-            if not self.valid_coordinates(lat, lon):
-                raise ValueError("Ungültige Koordinaten.")
-
-            external_id = str(event.get("external_id") or "")
-            road = str(event.get("road") or "")
-
-            if not external_id or not road:
-                raise ValueError("Meldungs-ID oder Autobahn fehlt.")
-
-            description = event.get("description") or []
-
-            if isinstance(description, str):
-                description = [description]
-
-            rows_by_id[(road, external_id)] = (
-                external_id,
-                road,
-                category,
-                str(event.get("title") or ""),
-                str(event.get("subtitle") or ""),
-                json.dumps(description, ensure_ascii=False),
-                float(lat),
-                float(lon),
-                str(event.get("start_timestamp") or ""),
-            )
-
-        rows = list(rows_by_id.values())
-
-        # Löschen und Einfügen erfolgen in einer Transaktion.
-        with self.connect() as db:
-            db.execute(
-                "DELETE FROM traffic_events WHERE category = ?",
-                (category,)
-            )
-
+            raise ValueError("Es wird eine Liste erwartet.")
+        rows = [self._event_row(category, event) for event in events]
+        rows = list({(row[0], row[1]): row for row in rows}.values())
+        with closing(self.connect()) as db, db:
+            db.execute("DELETE FROM traffic_events WHERE category = ?", (category,))
             db.executemany("""
                 INSERT INTO traffic_events
-                (
-                    external_id, road, category, title,
-                    subtitle, description, lat, lon,
-                    start_timestamp
-                )
+                (external_id, road, category, title, subtitle, description,
+                 lat, lon, start_timestamp)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, rows)
-
         return len(rows)
 
-    def get_events(self, category):
-        """Liest gespeicherte Meldungen einer Kategorie."""
-        if category not in {"warning", "closure", "roadwork"}:
-            raise ValueError("Unbekannte Verkehrskategorie.")
-
-        with self.connect() as db:
-            rows = db.execute("""
-                SELECT
-                    external_id, road, category, title,
-                    subtitle, description, lat, lon,
-                    start_timestamp
-                FROM traffic_events
-                WHERE category = ?
-                ORDER BY road, external_id
-            """, (category,)).fetchall()
-
-        events = []
-
+    def get_events(self, category=None, road=None):
+        if category is not None and category not in CATEGORIES:
+            raise ValueError(f"Unbekannte Kategorie: {category}")
+        sql = "SELECT external_id, road, category, title, subtitle, description, lat, lon, start_timestamp FROM traffic_events WHERE 1=1"
+        params = []
+        if category:
+            sql += " AND category = ?"
+            params.append(category)
+        if road:
+            sql += " AND UPPER(road) = UPPER(?)"
+            params.append(road)
+        sql += " ORDER BY road, category, external_id"
+        with closing(self.connect()) as db:
+            rows = db.execute(sql, params).fetchall()
+        result = []
         for row in rows:
             event = dict(row)
-            event["description"] = json.loads(
-                event["description"]
-            )
-            events.append(event)
+            event["description"] = json.loads(event["description"])
+            result.append(event)
+        return result
 
-        return events
+    def get_markers(self):
+        with closing(self.connect()) as db:
+            rows = db.execute("SELECT name, lat, lon, popup, tooltip, color FROM markers ORDER BY id").fetchall()
+        return [dict(row) for row in rows]
 
-    def replace_warnings(self, warnings):
-        return self.replace_events("warning", warnings)
+    def replace_markers(self, markers):
+        if not isinstance(markers, list):
+            raise ValueError("Marker müssen eine Liste sein.")
+        rows = []
+        for marker in markers:
+            lat, lon = float(marker["lat"]), float(marker["lon"])
+            if not (math.isfinite(lat) and -90 <= lat <= 90 and
+                    math.isfinite(lon) and -180 <= lon <= 180):
+                raise ValueError("Ungültige Markerkoordinaten.")
+            rows.append((marker.get("name"), lat, lon, str(marker.get("popup") or ""),
+                         str(marker.get("tooltip") or ""), str(marker.get("color") or "red")))
+        with closing(self.connect()) as db, db:
+            db.execute("DELETE FROM markers")
+            db.executemany("INSERT INTO markers (name, lat, lon, popup, tooltip, color) VALUES (?, ?, ?, ?, ?, ?)", rows)
+        return len(rows)
 
-    def get_warnings(self):
-        return self.get_events("warning")
+    def get_warnings(self, road=None):
+        return self.get_events("warning", road=road)
+
+    def get_closures(self, road=None):
+        return self.get_events("closure", road=road)
+
+    def get_roadworks(self, road=None):
+        return self.get_events("roadwork", road=road)
 
 
-# Gemeinsame Datenbankinstanz
 storage = SQLiteStorage()
 
-
-# Kompatibilität mit dem bisherigen Projekt
+# Bestehende Imports der anderen Projektdateien bleiben gültig.
 def init_db():
     storage.init_db()
 
@@ -259,23 +189,21 @@ def replace_markers(markers):
     return storage.replace_markers(markers)
 
 
-def replace_warnings(warnings):
-    return storage.replace_warnings(warnings)
+def replace_events(category, events):
+    return storage.replace_events(category, events)
 
 
-def get_warnings():
-    return storage.get_warnings()
+def replace_all_events(events_by_category):
+    return storage.replace_all_events(events_by_category)
 
 
-if __name__ == "__main__":
-    # Nur zum erstmaligen Import der Beispielmarker.
-    markers_file = PROJECT_ROOT / "markers.json"
+def get_events(category=None, road=None):
+    return storage.get_events(category=category, road=road)
 
-    if markers_file.exists():
-        with markers_file.open("r", encoding="utf-8") as file:
-            markers = json.load(file)
 
-        count = storage.replace_markers(markers)
-        print(f"{count} Marker importiert.")
+def replace_warnings(events):
+    return storage.replace_events("warning", events)
 
-    print(f"Datenbank: {DB_PATH}")
+
+def get_warnings(road=None):
+    return storage.get_warnings(road)
