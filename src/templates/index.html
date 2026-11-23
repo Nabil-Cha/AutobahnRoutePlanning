@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Autobahn-Verkehrskarte</title>
+    <style>
+        body { margin: 0; color: #172033; font: 16px/1.5 system-ui, sans-serif; }
+        main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+        h1 { margin-top: 0; }
+        form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+        label { display: grid; gap: 4px; flex: 1 1 220px; }
+        input, button { box-sizing: border-box; min-height: 42px; padding: 8px 12px; font: inherit; }
+        button { border: 0; border-radius: 4px; color: white; background: #135bb5; cursor: pointer; }
+        .notice { padding: 10px 12px; background: #f0f4f8; }
+        .error { color: #9b1c1c; }
+        .map { width: 100%; height: 65vh; border: 0; }
+        li { margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Autobahn-Verkehrskarte</h1>
+    <form action="{{ url_for('search') }}" method="post">
+        <label>Von
+            <input name="origin" value="{{ origin }}" placeholder="Frankfurt am Main" required>
+        </label>
+        <label>Nach
+            <input name="destination" value="{{ destination }}" placeholder="Darmstadt" required>
+        </label>
+        <button type="submit">Route suchen</button>
+    </form>
+    <small>Start und Ziel werden zur Routenberechnung an OpenStreetMap/Nominatim und OSRM gesendet.</small>
+
+    {% if search_error %}
+        <p class="notice error" role="alert">{{ search_error }}</p>
+    {% elif route_status %}
+        <p class="notice" role="status">{{ route_status }}</p>
+    {% else %}
+        <p class="notice">Gib Start und Ziel ein, um die Route und ihre Meldungen zu sehen.</p>
+    {% endif %}
+    <iframe class="map" title="Karte mit Route und Verkehrsmeldungen" srcdoc="{{ map_html|e }}"></iframe>
+
+    {% if route_result and route_result.markers %}
+        <h2>Meldungen entlang der Route</h2>
+        <ul>
+        {% for marker in route_result.markers %}
+            <li>{{ marker.popup|safe }}</li>
+        {% endfor %}
+        </ul>
+    {% endif %}
+</main>
+</body>
+</html>

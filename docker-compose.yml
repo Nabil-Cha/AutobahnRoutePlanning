@@ -1,0 +1,10 @@
+services:
+  folium-map:
+    build: .
+    container_name: folium-map
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+      - ./markers.json:/app/markers.json:ro
+    restart: unless-stopped
