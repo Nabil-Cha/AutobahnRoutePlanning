@@ -2,9 +2,8 @@
 
 ### Ziel
 
-- Daten aller Autobahnen werden über die Autobahn-API abgerufen und bereinigt.
-- Daten werden in SQLite gespeichert und auf einer interaktiven OpenStreetMap-Karte (Folium) im Browser dargestellt (Flask + Docker).
-- Marker und Popups zeigen Details zu Baustellen, Warnungen und weiteren Ereignissen.
+- Nach Eingabe von Start und Ziel werden Route und passende Meldungen über die Autobahn-API abgerufen.
+- Route und Meldungen werden auf einer interaktiven OpenStreetMap-Karte (Folium) im Browser dargestellt (Flask + Docker).
 
 ---
 
@@ -58,6 +57,10 @@ ws2627_apip_p1_team02/
 
 ## Lokal starten & testen
 
+Beim Start der Flask-App wird eine leere Karte angezeigt. Baustellen, Warnungen
+und Sperrungen werden erst nach Eingabe einer Strecke für die erkannten
+Autobahnen von der Autobahn-API abgerufen.
+
 ### Mit Docker Compose
 
 ```bash
@@ -65,6 +68,12 @@ docker compose up --build
 ```
 
 Die Karte ist anschließend unter <http://localhost:8080> erreichbar.
+Auf der Seite können Start und Ziel eingegeben werden. Die Routensuche nutzt
+Nominatim/OpenStreetMap zur Ortsauflösung und den öffentlichen OSRM-Dienst für
+die Fahrroute; aktuelle Meldungen werden über die Autobahn-API geladen und
+bei maximal 50 m Abweichung zur Routenlinie angezeigt. Die kleine Toleranz
+gleicht Koordinatenunterschiede zwischen den APIs aus. Diese öffentlichen Routingdienste
+eignen sich für einen Prototyp, nicht für einen stark genutzten Produktivbetrieb.
 
 ### Lokal mit Python
 
