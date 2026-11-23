@@ -4,8 +4,7 @@ from pathlib import Path
 
 import folium
 from flask import Flask, render_template_string
-from storage import init_db, get_markers
-
+from storage import init_db, get_markers, get_warnings
 
 app = Flask(__name__)
 init_db()
