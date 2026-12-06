@@ -70,6 +70,8 @@ def event_to_marker(
         "popup": popup,
         "tooltip": tooltip,
         "color": color,
+        "service": service,
+        "category": category,
     }
 
 
