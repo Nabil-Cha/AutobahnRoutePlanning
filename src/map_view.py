@@ -52,7 +52,7 @@ def create_map(
             location=[marker["lat"], marker["lon"]],
             popup=marker["popup"],
             tooltip=marker["tooltip"],
-            icon=folium.Icon(color=marker["color"]),
+            icon=folium.Icon(color=marker["color"], icon=marker.get("icon", "info-sign")),
         ).add_to(motorway_map)
 
     if bounds_points:
