@@ -1,9 +1,7 @@
 """Collect Autobahn events once or periodically and save them in SQLite."""
 
 import argparse
-import html
 import logging
-import math
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -12,16 +10,11 @@ from pathlib import Path
 
 from src.api_client import AutobahnApiError, AutobahnClient
 from src.config import COLLECTION_INTERVAL_SECONDS
-from src.models import MapMarker
+from src.models import EVENT_SERVICES, normalize_road, parse_event
 from src.storage import ServiceSnapshot, SnapshotEvent, save_snapshots
 
 logger = logging.getLogger(__name__)
 
-EVENT_SERVICES = {
-    "roadworks": ("Baustelle", "orange"),
-    "warning": ("Warnung", "red"),
-    "closure": ("Sperrung", "darkred"),
-}
 MAX_CONCURRENT_REQUESTS = 8
 
 
@@ -31,54 +24,10 @@ class CollectionSummary:
     failed_requests: int
 
 
-def _text(value: object) -> str:
-    return "" if value is None else str(value).strip()
-
-
-def _clean_event(event: dict[str, object], road: str, service: str) -> SnapshotEvent | None:
-    coordinate = event.get("coordinate")
-    if not isinstance(coordinate, dict):
-        return None
-    try:
-        lat = float(coordinate["lat"])
-        lon = float(coordinate["long"])
-    except (KeyError, TypeError, ValueError, OverflowError):
-        return None
-    if not (
-        math.isfinite(lat) and -90 <= lat <= 90
-        and math.isfinite(lon) and -180 <= lon <= 180
-    ):
-        return None
-
-    label, color = EVENT_SERVICES[service]
-    title = _text(event.get("title")) or road
-    subtitle = _text(event.get("subtitle"))
-    description = event.get("description")
-    lines = description if isinstance(description, list) else [description]
-    details = [text for line in lines if (text := _text(line))]
-
-    popup_lines = [label, title, subtitle, *details]
-    marker = MapMarker(
-        name=title,
-        lat=lat,
-        lon=lon,
-        popup="<br>".join(html.escape(line) for line in popup_lines if line),
-        tooltip=html.escape(f"{label}: {title}"),
-        color=color,
-    )
-    return SnapshotEvent(
-        marker=marker,
-        external_id=_text(event.get("identifier")) or None,
-        subtitle=subtitle,
-        description="\n".join(details),
-        start_timestamp=_text(event.get("startTimestamp")) or None,
-    )
-
-
 def event_to_marker(event: dict[str, object], road_id: str, service: str) -> dict | None:
     """The route search uses the same conversion as the collector."""
-    cleaned = _clean_event(event, road_id, service)
-    return cleaned.marker.to_dict() if cleaned is not None else None
+    cleaned = parse_event(event, road_id, service)
+    return cleaned.to_marker_dict() if cleaned is not None else None
 
 
 def collect_once(db_path: Path | None = None) -> CollectionSummary:
@@ -103,10 +52,10 @@ def collect_once(db_path: Path | None = None) -> CollectionSummary:
                 continue
 
             events = [
-                cleaned for event in raw_events
-                if (cleaned := _clean_event(event, road, category)) is not None
+                SnapshotEvent.from_event(cleaned) for event in raw_events
+                if (cleaned := parse_event(event, road, category)) is not None
             ]
-            snapshots.append(ServiceSnapshot(road, category, len(raw_events), events))
+            snapshots.append(ServiceSnapshot(normalize_road(road), category, len(raw_events), events))
 
     if errors:
         logger.warning(

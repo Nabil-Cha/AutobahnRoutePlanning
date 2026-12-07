@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.config import DB_PATH, MARKERS_SEED_PATH
-from src.models import MapMarker
+from src.models import MapMarker, TrafficEvent
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +20,15 @@ class SnapshotEvent:
     subtitle: str
     description: str
     start_timestamp: str | None
+    end_timestamp: str | None = None
+
+    @classmethod
+    def from_event(cls, event: TrafficEvent) -> "SnapshotEvent":
+        return cls(
+            marker=event.to_marker(), external_id=event.event_id,
+            subtitle=event.subtitle, description=event.description,
+            start_timestamp=event.start_time, end_timestamp=event.end_time,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,10 +62,13 @@ def init_db(db_path: Path | None = None) -> None:
                 lon REAL NOT NULL CHECK (lon BETWEEN -180 AND 180),
                 popup TEXT NOT NULL,
                 tooltip TEXT NOT NULL,
-                color TEXT NOT NULL
+                color TEXT NOT NULL,
+                icon TEXT NOT NULL DEFAULT 'info-sign'
             )
         """)
         columns = {row["name"] for row in db.execute("PRAGMA table_info(markers)")}
+        if "icon" not in columns:
+            db.execute("ALTER TABLE markers ADD COLUMN icon TEXT NOT NULL DEFAULT 'info-sign'")
         if "name" not in columns:
             db.execute("ALTER TABLE markers ADD COLUMN name TEXT")
 
@@ -80,10 +92,15 @@ def init_db(db_path: Path | None = None) -> None:
                 subtitle TEXT NOT NULL,
                 description TEXT NOT NULL,
                 start_timestamp TEXT,
+                end_timestamp TEXT,
                 lat REAL NOT NULL CHECK (lat BETWEEN -90 AND 90),
                 lon REAL NOT NULL CHECK (lon BETWEEN -180 AND 180)
             )
         """)
+        event_columns = {row["name"] for row in db.execute("PRAGMA table_info(events)")}
+        if "end_timestamp" not in event_columns:
+            db.execute("ALTER TABLE events ADD COLUMN end_timestamp TEXT")
+            db.execute("DROP VIEW IF EXISTS event_history")
         db.execute("""
             CREATE INDEX IF NOT EXISTS snapshots_road_category ON snapshots(road, category)
         """)
@@ -92,7 +109,7 @@ def init_db(db_path: Path | None = None) -> None:
         db.execute("""
             CREATE VIEW IF NOT EXISTS event_history AS
             SELECT e.id, e.snapshot_id, s.collected_at, s.road, s.category, e.external_id,
-                   e.title, e.subtitle, e.description, e.start_timestamp, e.lat, e.lon
+                   e.title, e.subtitle, e.description, e.start_timestamp, e.lat, e.lon, e.end_timestamp
             FROM events AS e JOIN snapshots AS s ON s.id = e.snapshot_id
         """)
 
@@ -100,8 +117,8 @@ def init_db(db_path: Path | None = None) -> None:
 def _replace_marker_rows(db: sqlite3.Connection, markers: Iterable[MapMarker]) -> None:
     db.execute("DELETE FROM markers")
     db.executemany(
-        """INSERT INTO markers (name, lat, lon, popup, tooltip, color)
-           VALUES (:name, :lat, :lon, :popup, :tooltip, :color)""",
+        """INSERT INTO markers (name, lat, lon, popup, tooltip, color, icon)
+           VALUES (:name, :lat, :lon, :popup, :tooltip, :color, :icon)""",
         (marker.to_dict() for marker in markers),
     )
 
@@ -139,6 +156,7 @@ def replace_markers(markers: list[dict], db_path: Path | None = None) -> int:
             popup=str(marker.get("popup", "No popup text provided")),
             tooltip=str(marker.get("tooltip", "No tooltip text provided")),
             color=str(marker.get("color", "red")),
+            icon=str(marker.get("icon") or "info-sign"),
         ))
 
     if markers and not valid_markers:
@@ -159,11 +177,11 @@ def _insert_snapshot(db: sqlite3.Connection, snapshot: ServiceSnapshot, collecte
     snapshot_id = cursor.lastrowid
     db.executemany(
         """INSERT INTO events
-               (snapshot_id, external_id, title, subtitle, description, start_timestamp, lat, lon)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+               (snapshot_id, external_id, title, subtitle, description, start_timestamp, end_timestamp, lat, lon)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             (snapshot_id, event.external_id, event.marker.name, event.subtitle,
-             event.description, event.start_timestamp, event.marker.lat, event.marker.lon)
+             event.description, event.start_timestamp, event.end_timestamp, event.marker.lat, event.marker.lon)
             for event in snapshot.events
         ),
     )
@@ -210,7 +228,9 @@ def get_events(
 
 def get_markers(db_path: Path | None = None) -> list[dict]:
     with closing(connect(db_path)) as db:
-        rows = db.execute("SELECT name, lat, lon, popup, tooltip, color FROM markers ORDER BY id")
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(markers)")}
+        icon = "icon" if "icon" in columns else "'info-sign' AS icon"
+        rows = db.execute(f"SELECT name, lat, lon, popup, tooltip, color, {icon} FROM markers ORDER BY id")
         return [dict(row) for row in rows]
 
 
