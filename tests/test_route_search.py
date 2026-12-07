@@ -75,6 +75,8 @@ class TestRouteSearch(unittest.TestCase):
         self.assertEqual(result.roads, ["A5"])
         self.assertEqual(len(result.markers), 1)
         self.assertIn("Baustelle auf der Route", result.markers[0]["popup"])
+        self.assertEqual(result.markers[0]["road_id"], "A5")
+        self.assertEqual(result.markers[0]["service"], "roadworks")
         self.assertEqual(client.list_service.call_count, 3)
 
     @patch("src.route_search._geocode", side_effect=[(50.0, 8.0), (50.1, 8.1)])

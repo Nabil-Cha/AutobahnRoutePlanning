@@ -37,6 +37,8 @@ class TestCollector(unittest.TestCase):
         marker = replace.call_args.args[0][0]
         self.assertEqual((marker["lat"], marker["lon"]), (52.5, 13.4))
         self.assertEqual(marker["color"], "orange")
+        self.assertEqual(marker["road_id"], "A1")
+        self.assertEqual(marker["service"], "roadworks")
         self.assertIn("Fahrbahn gesperrt", marker["popup"])
         self.assertEqual(client.list_service.call_count, 3)
 
