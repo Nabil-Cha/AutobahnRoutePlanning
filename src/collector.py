@@ -27,7 +27,12 @@ class CollectionSummary:
 def event_to_marker(event: dict[str, object], road_id: str, service: str) -> dict | None:
     """The route search uses the same conversion as the collector."""
     cleaned = parse_event(event, road_id, service)
-    return cleaned.to_marker_dict() if cleaned is not None else None
+    if cleaned is None:
+        return None
+    marker = cleaned.to_marker_dict()
+    marker["road_id"] = cleaned.road
+    marker["service"] = cleaned.category
+    return marker
 
 
 def collect_once(db_path: Path | None = None) -> CollectionSummary:

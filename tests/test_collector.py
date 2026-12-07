@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.api_client import AutobahnApiError
-from src.collector import CollectionSummary, collect_once, main
+from src.collector import CollectionSummary, collect_once, event_to_marker, main
 from src.storage import connect, get_events, get_markers
 
 
@@ -79,6 +79,12 @@ class TestCollector(unittest.TestCase):
         self.assertEqual(len(get_markers(self.db_path)), 1)
         with closing(connect(self.db_path)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0], 3)
+
+    def test_event_to_marker_includes_road_id_and_service(self) -> None:
+        marker = event_to_marker(self.roadwork, " a 5 ", "roadworks")
+        self.assertIsNotNone(marker)
+        self.assertEqual(marker["road_id"], "A5")
+        self.assertEqual(marker["service"], "roadworks")
 
 
 class TestCollectorCLI(unittest.TestCase):

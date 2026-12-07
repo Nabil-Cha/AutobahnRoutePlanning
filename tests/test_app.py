@@ -23,36 +23,78 @@ class TestApp(unittest.TestCase):
 
     @patch("src.app.create_map", return_value="<map></map>")
     @patch("src.app.search_route")
-    def test_search_displays_only_markers_from_the_requested_route(
+    def test_search_filters_results_by_motorway_and_service(
         self,
         search_route: Mock,
         create_map: Mock,
     ) -> None:
-        markers = [{
-            "name": "Baustelle",
-            "lat": 50.0,
-            "lon": 8.0,
-            "popup": "Baustelle auf der A5",
-            "tooltip": "Baustelle",
-            "color": "orange",
-        }]
+        markers = [
+            {
+                "name": "Baustelle",
+                "lat": 50.0,
+                "lon": 8.0,
+                "popup": "Baustelle auf der A5",
+                "tooltip": "Baustelle",
+                "color": "orange",
+                "road_id": "A5",
+                "service": "roadworks",
+            },
+            {
+                "name": "Sperrung",
+                "lat": 50.1,
+                "lon": 8.1,
+                "popup": "Sperrung auf der A5",
+                "tooltip": "Sperrung",
+                "color": "darkred",
+                "road_id": "A5",
+                "service": "closure",
+            },
+            {
+                "name": "Warnung",
+                "lat": 50.2,
+                "lon": 8.2,
+                "popup": "Warnung auf der A3",
+                "tooltip": "Warnung",
+                "color": "red",
+                "road_id": "A3",
+                "service": "warning",
+            },
+        ]
         search_route.return_value = RouteSearchResult(
             "Frankfurt",
             "Darmstadt",
             [(50.0, 8.0), (49.9, 8.7)],
-            ["A5"],
+            ["A3", "A5"],
             markers,
             0,
         )
 
         response = self.client.post(
             "/search",
-            data={"origin": "Frankfurt", "destination": "Darmstadt"},
+            data={
+                "origin": "Frankfurt",
+                "destination": "Darmstadt",
+                "motorways": "a 5",
+                "services": ["roadworks"],
+                "filters_enabled": "true",
+            },
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Baustelle auf der A5", response.data)
-        self.assertEqual(create_map.call_args.args[0], markers)
+        self.assertNotIn(b"Sperrung auf der A5", response.data)
+        self.assertNotIn(b"Warnung auf der A3", response.data)
+        self.assertIn(b'value="a 5"', response.data)
+        response_text = response.get_data(as_text=True)
+        self.assertRegex(
+            response_text,
+            r'name="services" value="roadworks"\s+checked',
+        )
+        self.assertNotRegex(
+            response_text,
+            r'name="services" value="closure"\s+checked',
+        )
+        self.assertEqual(create_map.call_args.args[0], [markers[0]])
 
     @patch("src.app.create_map", return_value="<map></map>")
     @patch("src.app.search_route")
@@ -183,6 +225,109 @@ class TestApp(unittest.TestCase):
         self.assertIn(b"Alternative ohne Sperrung verf", switched_response.data)
         self.assertIn(b"Vollsperrung A5", switched_response.data)
         self.assertEqual(create_map.call_args.args[0], [closure_marker])
+
+    @patch("src.app.create_map", return_value="<map></map>")
+    @patch("src.app.search_route")
+    def test_switching_routes_preserves_active_filters_and_uses_cache(
+        self,
+        search_route: Mock,
+        create_map: Mock,
+    ) -> None:
+        closure_a5 = {
+            "name": "Sperrung A5",
+            "lat": 50.0,
+            "lon": 8.0,
+            "popup": "Vollsperrung A5",
+            "tooltip": "Sperrung: Vollsperrung A5",
+            "color": "darkred",
+            "road_id": "A5",
+            "service": "closure",
+        }
+        roadwork_a5 = {
+            "name": "Baustelle A5",
+            "lat": 50.05,
+            "lon": 8.05,
+            "popup": "Baustelle A5",
+            "tooltip": "Baustelle: Baustelle A5",
+            "color": "orange",
+            "road_id": "A5",
+            "service": "roadworks",
+        }
+        roadwork_a67 = {
+            "name": "Baustelle A67",
+            "lat": 50.1,
+            "lon": 8.1,
+            "popup": "Baustelle A67",
+            "tooltip": "Baustelle: Baustelle A67",
+            "color": "orange",
+            "road_id": "A67",
+            "service": "roadworks",
+        }
+        route_0 = RouteOption(
+            index=0,
+            route=[(50.0, 8.0), (49.9, 8.6)],
+            roads=["A5"],
+            distance_meters=30000.0,
+            duration_seconds=1500.0,
+            markers=[closure_a5, roadwork_a5],
+            counts=EventCounts(closures=1, warnings=0, roadworks=1),
+            is_recommended=False,
+        )
+        route_1 = RouteOption(
+            index=1,
+            route=[(50.0, 8.0), (49.95, 8.7)],
+            roads=["A67"],
+            distance_meters=34500.0,
+            duration_seconds=1800.0,
+            markers=[roadwork_a67],
+            counts=EventCounts(closures=0, warnings=0, roadworks=1),
+            is_recommended=True,
+        )
+        search_route.return_value = RouteSearchResult(
+            "Frankfurt",
+            "Darmstadt",
+            route_1.route,
+            route_1.roads,
+            route_1.markers,
+            0,
+            routes=[route_0, route_1],
+            recommended_index=1,
+        )
+
+        # Initial filtered search selects recommended route (Route 2)
+        first = self.client.post(
+            "/search",
+            data={
+                "origin": "Frankfurt",
+                "destination": "Darmstadt",
+                "motorways": "A5",
+                "services": ["roadworks"],
+                "filters_enabled": "true",
+            },
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(create_map.call_args.args[0], [])
+        self.assertIn(b"Keine Meldungen f", first.data)
+        self.assertIn(b'<input type="hidden" name="motorways" value="A5">', first.data)
+        self.assertIn(b'<input type="hidden" name="services" value="roadworks">', first.data)
+
+        # Switching to Route 1 keeps the A5 + roadworks filter active
+        switched = self.client.post(
+            "/search",
+            data={
+                "origin": "Frankfurt",
+                "destination": "Darmstadt",
+                "selected_route": "0",
+                "motorways": "A5",
+                "services": ["roadworks"],
+                "filters_enabled": "true",
+            },
+        )
+        self.assertEqual(switched.status_code, 200)
+        search_route.assert_called_once_with("Frankfurt", "Darmstadt")
+        self.assertEqual(create_map.call_args.args[0], [roadwork_a5])
+        self.assertIn(b"Baustelle A5", switched.data)
+        self.assertNotIn(b"Vollsperrung A5", switched.data)
 
     @patch("src.app.create_map", return_value="<map></map>")
     @patch("src.app.search_route", side_effect=RouteSearchError("Route nicht gefunden"))

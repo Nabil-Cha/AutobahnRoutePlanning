@@ -7,6 +7,7 @@ from flask import Flask, render_template, request
 
 from src.config import APP_HOST, APP_PORT
 from src.map_view import create_map
+from src.models import EVENT_SERVICES, normalize_road
 from src.route_search import RouteOption, RouteSearchError, RouteSearchResult, search_route
 
 ROUTE_CACHE_TTL_SECONDS = 300.0
@@ -66,9 +67,31 @@ def _build_closure_warning(
     return warning
 
 
+def _filter_markers(
+    markers: list[dict],
+    selected_roads: set[str],
+    selected_services: set[str],
+    filters_enabled: bool,
+) -> list[dict]:
+    if not filters_enabled and not selected_roads:
+        return list(markers)
+    return [
+        marker
+        for marker in markers
+        if (
+            not selected_roads
+            or normalize_road(str(marker.get("road_id", ""))) in selected_roads
+        )
+        and (
+            not filters_enabled
+            or str(marker.get("service", "")) in selected_services
+        )
+    ]
+
+
 def create_app() -> Flask:
     """Create and configure the Flask application."""
-    flask_app = Flask(__name__)
+    flask_app = Flask(__name__, template_folder="views")
     route_cache: dict[tuple[str, str], tuple[float, RouteSearchResult]] = {}
     cache_lock = threading.Lock()
 
@@ -117,6 +140,10 @@ def create_app() -> Flask:
             search_error=None,
             route_result=None,
             route_status=None,
+            event_services=EVENT_SERVICES,
+            selected_motorways="",
+            selected_services=set(EVENT_SERVICES),
+            markers=[],
             active_route=None,
             active_markers=[],
             closure_warning=None,
@@ -132,6 +159,19 @@ def create_app() -> Flask:
         route_result: RouteSearchResult | None = None
         active_route: RouteOption | None = None
         route_status = None
+        selected_motorways = request.form.get("motorways", "").strip()
+        selected_roads = {
+            normalized
+            for road in selected_motorways.split(",")
+            if (normalized := normalize_road(road))
+        }
+        filters_enabled = request.form.get("filters_enabled") == "true"
+        selected_services = (
+            set(request.form.getlist("services"))
+            if filters_enabled
+            else set(EVENT_SERVICES)
+        )
+        selected_services &= set(EVENT_SERVICES)
         closure_warning = None
         active_markers: list[dict] = []
         route_coordinates = None
@@ -150,7 +190,7 @@ def create_app() -> Flask:
 
                 active_route = route_result.get_route(selected_index)
                 if active_route is not None:
-                    active_markers = list(active_route.markers)
+                    raw_markers = list(active_route.markers)
                     route_coordinates = active_route.route
                     active_roads = active_route.roads
                     route_tooltip = _build_route_tooltip(active_route)
@@ -167,9 +207,16 @@ def create_app() -> Flask:
                         route_result.routes,
                     )
                 else:
-                    active_markers = list(route_result.markers)
+                    raw_markers = list(route_result.markers)
                     route_coordinates = route_result.route
                     active_roads = route_result.roads
+
+                active_markers = _filter_markers(
+                    raw_markers,
+                    selected_roads,
+                    selected_services,
+                    filters_enabled,
+                )
 
                 route_prefix = (
                     f"{active_route.label}: "
@@ -177,10 +224,14 @@ def create_app() -> Flask:
                     else ""
                 )
                 if active_roads:
+                    match_label = (
+                        "gemäß Filter gefunden."
+                        if filters_enabled or selected_roads
+                        else "direkt auf der Route gefunden."
+                    )
                     route_status = (
                         f"{route_prefix}Autobahnen: {', '.join(active_roads)}. "
-                        f"{len(active_markers)} Meldungen direkt auf "
-                        "der Route gefunden."
+                        f"{len(active_markers)} Meldungen {match_label}"
                     )
                     if route_result.failed_requests:
                         route_status += (
@@ -217,6 +268,10 @@ def create_app() -> Flask:
             search_error=search_error,
             route_result=route_result,
             route_status=route_status,
+            event_services=EVENT_SERVICES,
+            selected_motorways=selected_motorways,
+            selected_services=selected_services,
+            markers=active_markers,
             active_route=active_route,
             active_markers=active_markers,
             closure_warning=closure_warning,

@@ -14,6 +14,9 @@
         input, button { box-sizing: border-box; min-height: 42px; padding: 8px 12px; font: inherit; }
         button { border: 0; border-radius: 4px; color: white; background: #135bb5; cursor: pointer; }
         button:hover { background: #0f4c9a; }
+        .search-form fieldset { display: flex; flex-wrap: wrap; gap: 8px 16px; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 12px; }
+        .search-form fieldset label { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+        .search-form fieldset input { min-height: auto; }
         .notice { padding: 10px 12px; background: #f0f4f8; border-radius: 6px; margin: 14px 0; }
         .error { color: #9b1c1c; background: #fef2f2; border-left: 4px solid #dc2626; }
         .closure-warning {
@@ -118,9 +121,23 @@
         <label>Nach
             <input name="destination" value="{{ destination }}" placeholder="Darmstadt" required>
         </label>
+        <label>Autobahn (optional)
+            <input name="motorways" value="{{ selected_motorways }}" placeholder="A3, A5">
+        </label>
+        <fieldset>
+            <legend>Meldungstyp</legend>
+            {% for service, details in event_services.items() %}
+                <label>
+                    <input type="checkbox" name="services" value="{{ service }}"
+                           {% if service in selected_services %}checked{% endif %}>
+                    {{ details.label }}
+                </label>
+            {% endfor %}
+        </fieldset>
+        <input type="hidden" name="filters_enabled" value="true">
         <button type="submit">Route suchen</button>
     </form>
-    <small>Start und Ziel werden zur Routenberechnung an OpenStreetMap/Nominatim und OSRM gesendet.</small>
+    <small>Autobahnen leer lassen, um alle Autobahnen der Route einzubeziehen. Start und Ziel werden zur Routenberechnung an OpenStreetMap/Nominatim und OSRM gesendet.</small>
 
     {% if search_error %}
         <p class="notice error" role="alert">{{ search_error }}</p>
@@ -210,6 +227,11 @@
                                     <input type="hidden" name="origin" value="{{ origin }}">
                                     <input type="hidden" name="destination" value="{{ destination }}">
                                     <input type="hidden" name="selected_route" value="{{ option.index }}">
+                                    <input type="hidden" name="motorways" value="{{ selected_motorways }}">
+                                    <input type="hidden" name="filters_enabled" value="true">
+                                    {% for service in selected_services %}
+                                        <input type="hidden" name="services" value="{{ service }}">
+                                    {% endfor %}
                                     <button type="submit">Route anzeigen</button>
                                 </form>
                             {% endif %}
@@ -222,13 +244,28 @@
 
     <iframe class="map" title="Karte mit Route und Verkehrsmeldungen" srcdoc="{{ map_html|e }}"></iframe>
 
-    {% if active_markers %}
-        <h2>Meldungen entlang der ausgewählten Route</h2>
-        <ul class="event-list">
-        {% for marker in active_markers %}
-            <li class="event-item color-{{ marker.color | default('blue') }}">{{ marker.popup|safe }}</li>
-        {% endfor %}
-        </ul>
+    {% if route_result %}
+        <section aria-labelledby="messages-heading">
+            <h2 id="messages-heading">Meldungen entlang der ausgewählten Route</h2>
+            {% if active_markers %}
+                <ul class="event-list">
+                {% for marker in active_markers %}
+                    {% set road_label = marker.get('road_id') %}
+                    {% set service_style = event_services.get(marker.get('service')) %}
+                    <li class="event-item color-{{ marker.color | default('blue') }}">
+                        {% if road_label or service_style %}
+                            <strong>
+                                {{ road_label or '' }}{% if road_label and service_style %} · {% endif %}{{ service_style.label if service_style else '' }}
+                            </strong><br>
+                        {% endif %}
+                        {{ marker.popup|safe }}
+                    </li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <p class="notice">Keine Meldungen für diese Auswahl gefunden.</p>
+            {% endif %}
+        </section>
     {% endif %}
 </main>
 </body>
