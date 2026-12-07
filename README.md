@@ -70,10 +70,13 @@ docker compose up --build
 Die Karte ist anschließend unter <http://localhost:8080> erreichbar.
 Auf der Seite können Start und Ziel eingegeben werden. Die Routensuche nutzt
 Nominatim/OpenStreetMap zur Ortsauflösung und den öffentlichen OSRM-Dienst für
-die Fahrroute; aktuelle Meldungen werden über die Autobahn-API geladen und
-bei maximal 50 m Abweichung zur Routenlinie angezeigt. Die kleine Toleranz
-gleicht Koordinatenunterschiede zwischen den APIs aus. Diese öffentlichen Routingdienste
-eignen sich für einen Prototyp, nicht für einen stark genutzten Produktivbetrieb.
+die Fahrroute (inklusive bis zu 3 Alternativrouten); aktuelle Meldungen werden
+über die Autobahn-API geladen und bei maximal 50 m Abweichung zur Routenlinie
+angezeigt. Eine Zusammenfassung zeigt Distanz, geschätzte Fahrzeit sowie die
+Anzahl an Sperrungen, Warnungen und Baustellen und empfiehlt die Route mit den
+wenigsten Störungen. Die kleine Toleranz gleicht Koordinatenunterschiede zwischen
+den APIs aus. Diese öffentlichen Routingdienste eignen sich für einen Prototyp,
+nicht für einen stark genutzten Produktivbetrieb.
 
 ### Lokal mit Python
 

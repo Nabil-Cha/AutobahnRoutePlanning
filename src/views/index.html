@@ -5,26 +5,116 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Autobahn-Verkehrskarte</title>
     <style>
-        body { margin: 0; color: #172033; font: 16px/1.5 system-ui, sans-serif; }
+        body { margin: 0; color: #172033; font: 16px/1.5 system-ui, sans-serif; background: #ffffff; }
         main { max-width: 1100px; margin: 0 auto; padding: 20px; }
         h1 { margin-top: 0; }
-        form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-        label { display: grid; gap: 4px; flex: 1 1 220px; }
+        h2 { margin-top: 24px; margin-bottom: 12px; font-size: 1.25rem; }
+        .search-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+        .search-form label { display: grid; gap: 4px; flex: 1 1 220px; }
         input, button { box-sizing: border-box; min-height: 42px; padding: 8px 12px; font: inherit; }
         button { border: 0; border-radius: 4px; color: white; background: #135bb5; cursor: pointer; }
-        .notice { padding: 10px 12px; background: #f0f4f8; }
-        .error { color: #9b1c1c; }
-        .map { width: 100%; height: 65vh; border: 0; }
-        li { margin-bottom: 8px; }
-        fieldset { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-        fieldset label { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-        fieldset input { min-height: auto; }
+        button:hover { background: #0f4c9a; }
+        .search-form fieldset { display: flex; flex-wrap: wrap; gap: 8px 16px; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 12px; }
+        .search-form fieldset label { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+        .search-form fieldset input { min-height: auto; }
+        .notice { padding: 10px 12px; background: #f0f4f8; border-radius: 6px; margin: 14px 0; }
+        .error { color: #9b1c1c; background: #fef2f2; border-left: 4px solid #dc2626; }
+        .closure-warning {
+            padding: 12px 14px;
+            margin: 14px 0;
+            border-radius: 6px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-left: 4px solid #b91c1c;
+            color: #7f1d1d;
+            font-weight: 600;
+        }
+        .route-summary {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            margin: 14px 0;
+            background: #f0f4f8;
+            border: 1px solid #d8e2ef;
+            border-radius: 8px;
+        }
+        .summary-metrics { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+        .summary-metric { display: flex; flex-direction: column; }
+        .summary-metric strong { font-size: 1.05rem; }
+        .summary-label { font-size: 0.8rem; color: #475569; }
+        .category-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        .pill-closure { background: #fee2e2; color: #991b1b; }
+        .pill-warning { background: #ffedd5; color: #9a3412; }
+        .pill-roadwork { background: #fef3c7; color: #92400e; }
+        .route-comparison { margin: 18px 0; }
+        .route-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+        .route-card {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+        }
+        .route-card.is-active {
+            border-color: #135bb5;
+            box-shadow: 0 0 0 2px rgba(19, 91, 181, 0.15);
+            background: #f8fbff;
+        }
+        .route-card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+        .route-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+        .badge {
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .badge-recommended { background: #dcfce7; color: #166534; }
+        .badge-active { background: #dbeafe; color: #1e40af; }
+        .route-card-meta { font-size: 0.95rem; color: #334155; }
+        .route-card-roads { font-size: 0.875rem; color: #475569; }
+        .route-card-actions { margin-top: auto; }
+        .route-card-actions button { width: 100%; min-height: 38px; }
+        .selected-label {
+            display: inline-block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #135bb5;
+        }
+        .map { width: 100%; height: 65vh; border: 0; border-radius: 8px; }
+        .event-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+        .event-item {
+            padding: 10px 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #135bb5;
+            border-radius: 6px;
+        }
+        .event-item.color-darkred { border-left-color: #991b1b; }
+        .event-item.color-red { border-left-color: #dc2626; }
+        .event-item.color-orange { border-left-color: #d97706; }
     </style>
 </head>
 <body>
 <main>
     <h1>Autobahn-Verkehrskarte</h1>
-    <form action="{{ url_for('search') }}" method="post">
+    <form class="search-form" action="{{ url_for('search') }}" method="post">
         <label>Von
             <input name="origin" value="{{ origin }}" placeholder="Frankfurt am Main" required>
         </label>
@@ -40,7 +130,7 @@
                 <label>
                     <input type="checkbox" name="services" value="{{ service }}"
                            {% if service in selected_services %}checked{% endif %}>
-                    {{ details[0] }}
+                    {{ details.label }}
                 </label>
             {% endfor %}
         </fieldset>
@@ -56,23 +146,124 @@
     {% else %}
         <p class="notice">Gib Start und Ziel ein, um die Route und ihre Meldungen zu sehen.</p>
     {% endif %}
+
+    {% if closure_warning %}
+        <p class="closure-warning" role="alert">{{ closure_warning }}</p>
+    {% endif %}
+
+    {% if active_route %}
+        <section class="route-summary" aria-label="Routen-Zusammenfassung">
+            <div class="summary-metrics">
+                <div class="summary-metric">
+                    <span class="summary-label">Auswahl</span>
+                    <strong>{{ active_route.label }}</strong>
+                </div>
+                <div class="summary-metric">
+                    <span class="summary-label">Distanz</span>
+                    <strong>{{ active_route.distance_label }}</strong>
+                </div>
+                <div class="summary-metric">
+                    <span class="summary-label">Fahrzeit</span>
+                    <strong>{{ active_route.duration_label }}</strong>
+                </div>
+                <div class="summary-metric">
+                    <span class="summary-label">Autobahnen</span>
+                    <strong>{{ active_route.roads | join(', ') if active_route.roads else 'Keine erkannt' }}</strong>
+                </div>
+            </div>
+            <div class="category-pills">
+                <span class="pill pill-closure">
+                    {{ active_route.counts.closures }} {{ 'Sperrung' if active_route.counts.closures == 1 else 'Sperrungen' }}
+                </span>
+                <span class="pill pill-warning">
+                    {{ active_route.counts.warnings }} {{ 'Warnung' if active_route.counts.warnings == 1 else 'Warnungen' }}
+                </span>
+                <span class="pill pill-roadwork">
+                    {{ active_route.counts.roadworks }} {{ 'Baustelle' if active_route.counts.roadworks == 1 else 'Baustellen' }}
+                </span>
+            </div>
+        </section>
+    {% endif %}
+
+    {% if route_result and route_result.routes | length > 1 %}
+        <section class="route-comparison" aria-label="Routenvergleich">
+            <h2>Routenvergleich ({{ route_result.routes | length }} Optionen)</h2>
+            <div class="route-grid">
+                {% for option in route_result.routes %}
+                    <article class="route-card {{ 'is-active' if active_route and option.index == active_route.index else '' }}">
+                        <div class="route-card-header">
+                            <strong>{{ option.label }}</strong>
+                            <div class="route-badges">
+                                {% if option.is_recommended %}
+                                    <span class="badge badge-recommended">Empfohlen</span>
+                                {% endif %}
+                                {% if active_route and option.index == active_route.index %}
+                                    <span class="badge badge-active">Aktiv</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="route-card-meta">
+                            {{ option.distance_label }} · {{ option.duration_label }}
+                        </div>
+                        <div class="route-card-roads">
+                            Autobahnen: {{ option.roads | join(', ') if option.roads else 'Keine' }}
+                        </div>
+                        <div class="category-pills">
+                            <span class="pill pill-closure">
+                                {{ option.counts.closures }} {{ 'Sperrung' if option.counts.closures == 1 else 'Sperrungen' }}
+                            </span>
+                            <span class="pill pill-warning">
+                                {{ option.counts.warnings }} {{ 'Warnung' if option.counts.warnings == 1 else 'Warnungen' }}
+                            </span>
+                            <span class="pill pill-roadwork">
+                                {{ option.counts.roadworks }} {{ 'Baustelle' if option.counts.roadworks == 1 else 'Baustellen' }}
+                            </span>
+                        </div>
+                        <div class="route-card-actions">
+                            {% if active_route and option.index == active_route.index %}
+                                <span class="selected-label">Aktuell ausgewählt</span>
+                            {% else %}
+                                <form action="{{ url_for('search') }}" method="post">
+                                    <input type="hidden" name="origin" value="{{ origin }}">
+                                    <input type="hidden" name="destination" value="{{ destination }}">
+                                    <input type="hidden" name="selected_route" value="{{ option.index }}">
+                                    <input type="hidden" name="motorways" value="{{ selected_motorways }}">
+                                    <input type="hidden" name="filters_enabled" value="true">
+                                    {% for service in selected_services %}
+                                        <input type="hidden" name="services" value="{{ service }}">
+                                    {% endfor %}
+                                    <button type="submit">Route anzeigen</button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
     <iframe class="map" title="Karte mit Route und Verkehrsmeldungen" srcdoc="{{ map_html|e }}"></iframe>
 
     {% if route_result %}
         <section aria-labelledby="messages-heading">
-            <h2 id="messages-heading">Meldungen entlang der Route</h2>
-            <p>{{ markers|length }} Meldungen gemäß Filter.</p>
-            {% if markers %}
-                <ul>
-                {% for marker in markers %}
-                    <li>
-                        <strong>{{ marker.road_id }} · {{ event_services[marker.service][0] }}</strong><br>
-                    {{ marker.popup|safe }}
+            <h2 id="messages-heading">Meldungen entlang der ausgewählten Route</h2>
+            {% if active_markers %}
+                <ul class="event-list">
+                {% for marker in active_markers %}
+                    {% set road_label = marker.get('road_id') %}
+                    {% set service_style = event_services.get(marker.get('service')) %}
+                    <li class="event-item color-{{ marker.color | default('blue') }}">
+                        {% if road_label or service_style %}
+                            <strong>
+                                {{ road_label or '' }}{% if road_label and service_style %} · {% endif %}{{ service_style.label if service_style else '' }}
+                            </strong><br>
+                        {% endif %}
+                        {{ marker.popup|safe }}
                     </li>
                 {% endfor %}
                 </ul>
             {% else %}
-                <p>Keine Meldungen für diese Auswahl gefunden.</p>
+                <p class="notice">Keine Meldungen für diese Auswahl gefunden.</p>
             {% endif %}
         </section>
     {% endif %}

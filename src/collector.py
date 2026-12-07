@@ -1,21 +1,20 @@
-"""Snapshot collector orchestrating API fetch, cleaning, and SQLite storage."""
+"""Collect Autobahn events once or periodically and save them in SQLite."""
 
-import html
+import argparse
 import logging
-import math
+import sqlite3
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 
 from src.api_client import AutobahnApiError, AutobahnClient
-from src.storage import replace_markers
+from src.config import COLLECTION_INTERVAL_SECONDS
+from src.models import EVENT_SERVICES, normalize_road, parse_event
+from src.storage import ServiceSnapshot, SnapshotEvent, save_snapshots
 
 logger = logging.getLogger(__name__)
 
-EVENT_SERVICES = {
-    "roadworks": ("Baustelle", "orange"),
-    "warning": ("Warnung", "red"),
-    "closure": ("Sperrung", "darkred"),
-}
 MAX_CONCURRENT_REQUESTS = 8
 
 
@@ -25,104 +24,85 @@ class CollectionSummary:
     failed_requests: int
 
 
-def event_to_marker(
-    event: dict[str, object],
-    road_id: str,
-    service: str,
-) -> dict[str, object] | None:
-    coordinate = event.get("coordinate")
-    if not isinstance(coordinate, dict):
+def event_to_marker(event: dict[str, object], road_id: str, service: str) -> dict | None:
+    """The route search uses the same conversion as the collector."""
+    cleaned = parse_event(event, road_id, service)
+    if cleaned is None:
         return None
-
-    try:
-        lat = float(coordinate["lat"])
-        lon = float(coordinate["long"])
-    except (KeyError, TypeError, ValueError):
-        return None
-
-    if not (
-        math.isfinite(lat)
-        and -90 <= lat <= 90
-        and math.isfinite(lon)
-        and -180 <= lon <= 180
-    ):
-        return None
-
-    category, color = EVENT_SERVICES[service]
-    title = str(event.get("title") or road_id)
-    subtitle = event.get("subtitle")
-    description = event.get("description")
-
-    details = [category, title]
-    if subtitle:
-        details.append(str(subtitle))
-    if isinstance(description, list):
-        details.extend(str(line) for line in description if line)
-    elif description:
-        details.append(str(description))
-
-    popup = "<br>".join(html.escape(line) for line in details)
-    tooltip = html.escape(f"{category}: {title}")
-    return {
-        "name": title,
-        "lat": lat,
-        "lon": lon,
-        "popup": popup,
-        "tooltip": tooltip,
-        "color": color,
-        "road_id": road_id,
-        "service": service,
-    }
+    marker = cleaned.to_marker_dict()
+    marker["road_id"] = cleaned.road
+    marker["service"] = cleaned.category
+    return marker
 
 
-def collect_once() -> CollectionSummary:
-    """Fetch current Autobahn data, clean it, and persist it to storage.
-
-    Returns the number of stored records and failed API requests.
-    """
+def collect_once(db_path: Path | None = None) -> CollectionSummary:
     client = AutobahnClient()
-    roads = client.list_roads()
-    tasks = [
-        (road_id, service)
-        for road_id in roads
-        for service in EVENT_SERVICES
-    ]
+    roads = list(dict.fromkeys(client.list_roads()))
+    if not roads:
+        raise AutobahnApiError("Die API hat keine Autobahnen geliefert.")
 
-    def fetch_events(
-        task: tuple[str, str],
-    ) -> tuple[str, str, list[dict[str, object]], str | None]:
-        road_id, service = task
-        try:
-            return road_id, service, client.list_service(road_id, service), None
-        except AutobahnApiError as error:
-            return road_id, service, [], str(error)
-
-    markers = []
+    snapshots = []
     errors = []
     with ThreadPoolExecutor(max_workers=MAX_CONCURRENT_REQUESTS) as executor:
-        for road_id, service, events, error in executor.map(fetch_events, tasks):
-            if error is not None:
-                errors.append(error)
+        requests = {
+            executor.submit(client.list_service, road, category): (road, category)
+            for road in roads
+            for category in EVENT_SERVICES
+        }
+        for future, (road, category) in requests.items():
+            try:
+                raw_events = future.result()
+            except AutobahnApiError as error:
+                errors.append(f"{road}/{category}: {error}")
                 continue
-            markers.extend(
-                marker
-                for event in events
-                if (marker := event_to_marker(event, road_id, service)) is not None
-            )
+
+            events = [
+                SnapshotEvent.from_event(cleaned) for event in raw_events
+                if (cleaned := parse_event(event, road, category)) is not None
+            ]
+            snapshots.append(ServiceSnapshot(normalize_road(road), category, len(raw_events), events))
 
     if errors:
         logger.warning(
-            "%s von %s Autobahn-API-Abfragen fehlgeschlagen. Beispiele: %s",
-            len(errors),
-            len(tasks),
-            "; ".join(errors[:3]),
+            "%s von %s API-Abfragen fehlgeschlagen: %s",
+            len(errors), len(requests), "; ".join(errors[:3]),
         )
-        if len(errors) == len(tasks):
-            raise AutobahnApiError(
-                f"Alle {len(tasks)} Autobahn-API-Abfragen sind fehlgeschlagen."
-            )
+    if not snapshots:
+        raise AutobahnApiError("Alle Autobahn-Abfragen sind fehlgeschlagen.")
 
     return CollectionSummary(
-        stored_count=replace_markers(markers),
+        stored_count=save_snapshots(snapshots, db_path),
         failed_requests=len(errors),
     )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Verkehrsmeldungen in SQLite speichern.")
+    parser.add_argument("--once", action="store_true", help="Genau einen Sammellauf ausführen.")
+    args = parser.parse_args(argv)
+    if not args.once and COLLECTION_INTERVAL_SECONDS <= 0:
+        parser.error("COLLECTION_INTERVAL_SECONDS muss größer als 0 sein.")
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    try:
+        while True:
+            try:
+                result = collect_once()
+            except (AutobahnApiError, sqlite3.Error, OSError) as error:
+                logger.error("Sammlung fehlgeschlagen: %s", error)
+                if args.once:
+                    return 1
+            else:
+                logger.info(
+                    "%s Ereignisse gespeichert, %s Abfragen fehlgeschlagen.",
+                    result.stored_count, result.failed_requests,
+                )
+                if args.once:
+                    return 0
+            time.sleep(COLLECTION_INTERVAL_SECONDS)
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
