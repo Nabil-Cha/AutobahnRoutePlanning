@@ -1,85 +1,105 @@
-"""Tests for API event collection and marker conversion."""
+"""Collector tests use a mocked API and a real, temporary SQLite database."""
 
+import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
 
 from src.api_client import AutobahnApiError
-from src.collector import collect_once
+from src.collector import CollectionSummary, collect_once, main
+from src.storage import connect, get_events, get_markers
 
 
 class TestCollector(unittest.TestCase):
-    @patch("src.collector.replace_markers", return_value=1)
-    @patch("src.collector.AutobahnClient")
-    def test_collect_once_converts_and_persists_api_events(
-        self,
-        client_class: Mock,
-        replace: Mock,
-    ) -> None:
-        client = client_class.return_value
-        client.list_roads.return_value = ["A1"]
-        client.list_service.side_effect = [
-            [
-                {
-                    "coordinate": {"lat": "52.5", "long": "13.4"},
-                    "title": "A1 | Baustelle",
-                    "subtitle": "Berlin Richtung Hamburg",
-                    "description": ["Fahrbahn gesperrt"],
-                }
-            ],
-            [],
-            [],
-        ]
+    def setUp(self) -> None:
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.db_path = Path(directory) / "data" / "autobahn.db"
+        client_class = self.enterContext(patch("src.collector.AutobahnClient", autospec=True))
+        self.client = client_class.return_value
+        self.client.list_roads.return_value = ["A5"]
+        self.roadwork = {
+            "identifier": "work-1",
+            "coordinate": {"lat": "50.05", "long": "8.65"},
+            "title": " A5 | Kreuz <Süd> ",
+            "subtitle": "Frankfurt -> Darmstadt",
+            "description": [" Baustelle ", "", "Rechte Spur gesperrt"],
+            "startTimestamp": "2026-12-01T10:00:00Z",
+        }
 
-        count = collect_once()
+    def test_collect_once_cleans_events_and_records_empty_responses(self) -> None:
+        self.client.list_service.side_effect = lambda road, category: (
+            [self.roadwork, {"title": "Ohne Koordinaten"}] if category == "roadworks" else []
+        )
 
-        self.assertEqual(count.stored_count, 1)
-        self.assertEqual(count.failed_requests, 0)
-        marker = replace.call_args.args[0][0]
-        self.assertEqual((marker["lat"], marker["lon"]), (52.5, 13.4))
+        result = collect_once(self.db_path)
+
+        self.assertEqual(result, CollectionSummary(stored_count=1, failed_requests=0))
+        self.assertEqual(self.client.list_service.call_count, 3)
+        event, = get_events("A5", "roadworks", db_path=self.db_path)
+        self.assertEqual(event["external_id"], "work-1")
+        self.assertEqual(event["title"], "A5 | Kreuz <Süd>")
+        self.assertEqual(event["description"], "Baustelle\nRechte Spur gesperrt")
+        self.assertEqual(event["start_timestamp"], self.roadwork["startTimestamp"])
+        marker, = get_markers(self.db_path)
+        self.assertEqual((marker["lat"], marker["lon"]), (50.05, 8.65))
         self.assertEqual(marker["color"], "orange")
-        self.assertIn("Fahrbahn gesperrt", marker["popup"])
-        self.assertEqual(client.list_service.call_count, 3)
+        self.assertIn("Kreuz &lt;Süd&gt;", marker["popup"])
 
-    @patch("src.collector.replace_markers", return_value=0)
-    @patch("src.collector.AutobahnClient")
-    def test_collect_once_skips_events_without_coordinates(
-        self,
-        client_class: Mock,
-        replace: Mock,
-    ) -> None:
-        client = client_class.return_value
-        client.list_roads.return_value = ["A1"]
-        client.list_service.side_effect = [
-            [{"title": "Ohne Koordinaten"}],
-            [],
-            [],
-        ]
+        with closing(connect(self.db_path)) as db:
+            rows = db.execute("SELECT category, received_count, event_count FROM snapshots")
+            counts = {row["category"]: (row["received_count"], row["event_count"]) for row in rows}
+        self.assertEqual(counts, {"roadworks": (2, 1), "warning": (0, 0), "closure": (0, 0)})
 
-        self.assertEqual(collect_once().stored_count, 0)
-        replace.assert_called_once_with([])
+    def test_partial_failure_saves_only_successful_responses(self) -> None:
+        def reply(road: str, category: str) -> list[dict]:
+            if category == "warning":
+                raise AutobahnApiError("offline")
+            return [self.roadwork] if category == "roadworks" else []
 
-    @patch("src.collector.replace_markers", return_value=0)
-    @patch("src.collector.AutobahnClient")
-    def test_collect_once_keeps_running_when_one_service_fails(
-        self,
-        client_class: Mock,
-        replace: Mock,
-    ) -> None:
-        client = client_class.return_value
-        client.list_roads.return_value = ["A1"]
-
-        def list_service(road_id: str, service: str) -> list[dict[str, object]]:
-            if service == "warning":
-                raise AutobahnApiError("temporärer API-Fehler")
-            return []
-
-        client.list_service.side_effect = list_service
-
+        self.client.list_service.side_effect = reply
         with self.assertLogs("src.collector", level="WARNING"):
-            result = collect_once()
+            result = collect_once(self.db_path)
 
-        self.assertEqual(result.failed_requests, 1)
-        replace.assert_called_once_with([])
+        self.assertEqual(result, CollectionSummary(stored_count=1, failed_requests=1))
+        with closing(connect(self.db_path)) as db:
+            categories = {row["category"] for row in db.execute("SELECT category FROM snapshots")}
+        self.assertEqual(categories, {"closure", "roadworks"})
+
+    def test_total_failure_preserves_previous_collection(self) -> None:
+        self.client.list_service.side_effect = lambda road, category: (
+            [self.roadwork] if category == "roadworks" else []
+        )
+        collect_once(self.db_path)
+        before = get_events(db_path=self.db_path)
+        self.client.list_service.side_effect = AutobahnApiError("offline")
+        with self.assertLogs("src.collector", level="WARNING"), self.assertRaises(AutobahnApiError):
+            collect_once(self.db_path)
+        self.assertEqual(get_events(db_path=self.db_path), before)
+        self.assertEqual(len(get_markers(self.db_path)), 1)
+        with closing(connect(self.db_path)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0], 3)
+
+
+class TestCollectorCLI(unittest.TestCase):
+    @patch("src.collector.time.sleep")
+    @patch("src.collector.collect_once", return_value=CollectionSummary(1, 0))
+    def test_once_returns_after_first_collection(self, collect, sleep) -> None:
+        with self.assertLogs("src.collector", level="INFO"):
+            self.assertEqual(main(["--once"]), 0)
+        collect.assert_called_once_with()
+        sleep.assert_not_called()
+
+    @patch("src.collector.COLLECTION_INTERVAL_SECONDS", 17)
+    @patch("src.collector.time.sleep", side_effect=[None, KeyboardInterrupt()])
+    @patch("src.collector.collect_once", side_effect=[
+        AutobahnApiError("offline"), CollectionSummary(1, 0),
+    ])
+    def test_periodic_runner_waits_and_retries(self, collect, sleep) -> None:
+        with self.assertLogs("src.collector", level="INFO"):
+            self.assertEqual(main([]), 0)
+        self.assertEqual(collect.call_count, 2)
+        self.assertEqual([call.args for call in sleep.call_args_list], [(17,), (17,)])
 
 
 if __name__ == "__main__":
